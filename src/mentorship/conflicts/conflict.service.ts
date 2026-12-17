@@ -4,6 +4,7 @@ import { createHash } from 'crypto';
 import { Model } from 'mongoose';
 import { ErrorCode, ResourceNotFoundException, ValidationDomainException } from '../../common/errors';
 import { MentorshipRequestContext } from '../shared/mentorship-context';
+import { MentorshipFieldEncryptionService } from '../shared/mentorship-field-encryption.service';
 import { conflict, staleVersion } from '../shared/mentorship-errors';
 import { MentorshipTelemetry } from '../shared/mentorship-telemetry.service';
 import { ConflictAccessPolicy } from './conflict-access.policy';
@@ -73,6 +74,7 @@ export class ConflictService {
     private readonly waiverModel: Model<ConflictWaiverDocument>,
     private readonly access: ConflictAccessPolicy,
     private readonly telemetry: MentorshipTelemetry,
+    private readonly encryption: MentorshipFieldEncryptionService,
   ) {}
 
   async runCheck(ctx: MentorshipRequestContext, dto: RunConflictCheckDto) {
@@ -114,7 +116,10 @@ export class ConflictService {
         checkVersion,
         outcome: evaluation.outcome,
         findings: evaluation.findings,
-        privateNotes: evaluation.privateNotes,
+        privateNotes: this.encryption.encryptNullable(
+          evaluation.privateNotes,
+          'privateNotes',
+        ),
         checkedAt: new Date(),
         checkedBy: ctx.user.id,
       });
@@ -231,7 +236,7 @@ export class ConflictService {
     const fingerprint = this.hash({
       checkId: dto.checkId,
       findingCode: dto.findingCode,
-      reason: dto.reason,
+      reason: this.encryption.encrypt(dto.reason, 'reason'),
       requestedBy: ctx.user.id,
     });
     const existing = await this.waiverModel
@@ -334,8 +339,11 @@ export class ConflictService {
         version: latest.version + 1,
         status,
         fingerprint: latest.fingerprint,
-        reason: latest.reason,
-        decisionNote: dto.decisionNote ?? null,
+        reason: this.encryption.encrypt(latest.reason, 'reason'),
+        decisionNote: this.encryption.encryptNullable(
+          dto.decisionNote ?? null,
+          'decisionNote',
+        ),
         requestedBy: latest.requestedBy,
         decidedBy: ctx.user.id,
         decidedAt: new Date(),
@@ -373,7 +381,14 @@ export class ConflictService {
       inputHash: check.inputHash,
       checkedAt: check.checkedAt,
       checkedBy: check.checkedBy,
-      ...(includePrivate ? { privateNotes: check.privateNotes } : {}),
+      ...(includePrivate
+        ? {
+            privateNotes: this.encryption.decryptNullable(
+              check.privateNotes,
+              'privateNotes',
+            ),
+          }
+        : {}),
     };
   }
 
@@ -389,7 +404,13 @@ export class ConflictService {
       decidedBy: waiver.decidedBy,
       decidedAt: waiver.decidedAt,
       ...(includePrivate
-        ? { reason: waiver.reason, decisionNote: waiver.decisionNote }
+        ? {
+            reason: this.encryption.decryptNullable(waiver.reason, 'reason'),
+            decisionNote: this.encryption.decryptNullable(
+              waiver.decisionNote,
+              'decisionNote',
+            ),
+          }
         : {}),
     };
   }

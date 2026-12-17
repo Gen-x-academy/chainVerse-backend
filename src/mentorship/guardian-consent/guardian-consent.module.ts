@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { MetricsModule } from '../../metrics/metrics.module';
+import { MentorshipFieldEncryptionModule } from '../shared/mentorship-field-encryption.module';
 import { MentorshipTelemetry } from '../shared/mentorship-telemetry.service';
 import { AgePolicyService } from './age-policy.service';
 import { GuardianConsentController } from './guardian-consent.controller';
@@ -17,6 +18,7 @@ import {
       { name: GuardianConsentRecord.name, schema: GuardianConsentRecordSchema },
     ]),
     MetricsModule,
+    MentorshipFieldEncryptionModule,
   ],
   controllers: [GuardianConsentController],
   providers: [

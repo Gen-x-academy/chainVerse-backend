@@ -1,6 +1,7 @@
 import { Role } from '../../common/enums/role.enum';
 import { ErrorCode } from '../../common/errors';
 import { MentorshipRequestContext } from '../shared/mentorship-context';
+import { MentorshipFieldEncryptionService } from '../shared/mentorship-field-encryption.service';
 import { MentorshipTelemetry } from '../shared/mentorship-telemetry.service';
 import { ConflictAccessPolicy } from './conflict-access.policy';
 import { ConflictSeverity } from './conflict.constants';
@@ -15,6 +16,14 @@ const PROPOSAL = 'p'.repeat(24);
 const MENTOR = 'm'.repeat(24);
 const MENTEE = 'st'.repeat(12);
 const CHECK_ID = 'c'.repeat(24);
+const encryption = new MentorshipFieldEncryptionService({
+  get: (name: string) =>
+    name === 'mentorshipFieldEncryption.keys'
+      ? JSON.stringify({ test: Buffer.alloc(32, 1).toString('base64') })
+      : name === 'mentorshipFieldEncryption.activeKeyId'
+        ? 'test'
+        : undefined,
+} as never);
 
 const ctx = (role: Role, id: string): MentorshipRequestContext => ({
   user: { id, email: `${id}@example.com`, role },
@@ -91,6 +100,7 @@ function build() {
     waiverModel,
     new ConflictAccessPolicy(telemetry),
     telemetry,
+    encryption,
   );
   return { service, checks, waivers, checkModel, waiverModel, telemetry };
 }
@@ -141,7 +151,7 @@ describe('ConflictService (MENTOR-040)', () => {
     });
 
     it('exposes private declared notes only to staff', async () => {
-      const { service } = build();
+      const { service, checks } = build();
       const facts = {
         declaredRelationships: [
           { kind: 'family', severity: ConflictSeverity.HARD, note: 'Private detail' },
@@ -149,6 +159,7 @@ describe('ConflictService (MENTOR-040)', () => {
       };
       const staffView = await service.runCheck(ADMIN, checkDto(facts));
       expect(staffView.privateNotes).toContain('Private detail');
+      expect(checks[0].privateNotes).not.toContain('Private detail');
       const participantView = await service.runCheck(TUTOR, checkDto(facts));
       expect(participantView).not.toHaveProperty('privateNotes');
       expect(JSON.stringify(participantView.findings)).not.toContain('Private detail');
