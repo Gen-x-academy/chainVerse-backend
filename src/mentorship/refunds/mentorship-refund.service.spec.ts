@@ -1,10 +1,19 @@
 import { ConflictException, ForbiddenException } from '@nestjs/common';
+import { MentorshipFieldEncryptionService } from '../shared/mentorship-field-encryption.service';
 import { MentorshipRefundService } from './mentorship-refund.service';
 import { RefundStatus } from './schemas/refund-calculation.schema';
 
 const STAFF = { userId: 'staff-1', roles: ['staff'] };
 const OTHER_STAFF = { userId: 'staff-2', roles: ['moderator'] };
 const telemetry = { count: jest.fn(), event: jest.fn(), warn: jest.fn() };
+const encryption = new MentorshipFieldEncryptionService({
+  get: (name: string) =>
+    name === 'mentorshipFieldEncryption.keys'
+      ? JSON.stringify({ test: Buffer.alloc(32, 1).toString('base64') })
+      : name === 'mentorshipFieldEncryption.activeKeyId'
+        ? 'test'
+        : undefined,
+} as never);
 
 function makeService(doc: Record<string, unknown> | null, port?: { transfer: jest.Mock }) {
   const model = {
@@ -16,7 +25,12 @@ function makeService(doc: Record<string, unknown> | null, port?: { transfer: jes
   };
   return {
     model,
-    service: new MentorshipRefundService(model as never, telemetry as never, port as never),
+    service: new MentorshipRefundService(
+      model as never,
+      telemetry as never,
+      encryption,
+      port as never,
+    ),
   };
 }
 
@@ -76,7 +90,7 @@ describe('MentorshipRefundService', () => {
 
   it('pays an approved exception at the approved share, with a stable transfer id', async () => {
     const port = { transfer: jest.fn(async () => ({ providerRef: 'p' })) };
-    const { service } = makeService(
+    const { service, model } = makeService(
       {
         ...base,
         status: RefundStatus.EXCEPTION_APPROVED,
@@ -84,10 +98,14 @@ describe('MentorshipRefundService', () => {
       },
       port,
     );
-    await service.executeTransfer('r1', STAFF);
+    const result = await service.executeTransfer('r1', STAFF);
     expect(port.transfer).toHaveBeenCalledWith(
       expect.objectContaining({ transferId: 'refund:r1', amountMinor: 500 }),
     );
+    expect(model.findOneAndUpdate.mock.calls[0][1].$set.transferId).not.toBe(
+      'refund:r1',
+    );
+    expect(result.transferId).toBe('refund:r1');
   });
 
   it('does not pay again for an already transferred refund', async () => {

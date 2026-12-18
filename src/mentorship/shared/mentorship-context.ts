@@ -13,6 +13,7 @@ export interface MentorshipUser {
 export interface MentorshipRequestContext {
   user: MentorshipUser;
   requestId?: string;
+  tenantId?: string;
 }
 
 /**
@@ -22,12 +23,20 @@ export interface MentorshipRequestContext {
  */
 export const MentorshipCtx = createParamDecorator(
   (_data: unknown, context: ExecutionContext): MentorshipRequestContext => {
-    const req = context
-      .switchToHttp()
-      .getRequest<Request & { user: MentorshipUser }>();
+    const req = context.switchToHttp().getRequest<
+      Request & {
+        user: MentorshipUser & { tenantId?: string; tenant_id?: string };
+      }
+    >();
+    const headerTenant = req.headers['x-tenant-id'];
+    const tenantId =
+      req.user?.tenantId ??
+      req.user?.tenant_id ??
+      (typeof headerTenant === 'string' ? headerTenant : undefined);
     return {
       user: req.user,
       requestId: req.headers['x-request-id'] as string | undefined,
+      tenantId,
     };
   },
 );

@@ -55,6 +55,9 @@ export const DomainEvents = {
 
   /** Fired once all required approvals activate an engagement. */
   MENTORSHIP_ENGAGEMENT_ACTIVATED: 'mentorship.engagement-activated',
+  /** Fired after a credential issue, revocation or supersession commits. */
+  MENTORSHIP_CREDENTIAL_STATUS_CHANGED:
+    'mentorship.credential.status-changed',
   /** Fired when a recipient's verified payout address changes (payments go on hold). */
   SCHOLARSHIP_PAYOUT_WALLET_CHANGED: 'scholarship.payout-wallet-changed',
 
