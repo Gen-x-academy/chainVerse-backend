@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { MentorshipBlockingService } from '../blocking/blocking.service';
 import { isDuplicateKeyError } from '../mentorship.errors';
+import { MentorshipFieldEncryptionService } from '../shared/mentorship-field-encryption.service';
 import { MentorshipTelemetry } from '../shared/mentorship-telemetry.service';
 import type {
   CreateSafetyReportDto,
@@ -44,6 +45,7 @@ export class MentorshipSafetyCenterService {
     @InjectModel(SafetyCase.name) private readonly cases: Model<SafetyCaseDocument>,
     private readonly blocking: MentorshipBlockingService,
     private readonly telemetry: MentorshipTelemetry,
+    private readonly encryption: MentorshipFieldEncryptionService,
   ) {}
 
   /** Static guidance: conduct rules and emergency steps. */
@@ -63,6 +65,13 @@ export class MentorshipSafetyCenterService {
   async updateSettings(userId: string, dto: UpdateSafetySettingsDto) {
     const set: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(dto)) if (v !== undefined) set[k] = v;
+    if (dto.trustedContacts) {
+      set.trustedContacts = dto.trustedContacts.map((contact) => ({
+        ...contact,
+        name: this.encryption.encrypt(contact.name, 'trustedContacts.name'),
+        email: this.encryption.encrypt(contact.email, 'trustedContacts.email'),
+      }));
+    }
     const doc = await this.settings
       .findOneAndUpdate({ userId }, { $set: set, $setOnInsert: { userId } }, { new: true, upsert: true })
       .exec();
@@ -79,7 +88,7 @@ export class MentorshipSafetyCenterService {
         reporterId,
         subjectId: dto.subjectId,
         category: dto.category,
-        description: dto.description,
+        description: this.encryption.encrypt(dto.description, 'description'),
         sessionId: dto.sessionId ?? null,
         idempotencyKey: dto.idempotencyKey,
         status: SafetyCaseStatus.OPEN,
@@ -109,7 +118,12 @@ export class MentorshipSafetyCenterService {
 
   async listCases(actor: SafetyActor, status?: SafetyCaseStatus) {
     this.assertStaff(actor);
-    return this.cases.find(status ? { status } : {}).sort({ createdAt: 1 }).limit(200).exec();
+    const cases = await this.cases
+      .find(status ? { status } : {})
+      .sort({ createdAt: 1 })
+      .limit(200)
+      .exec();
+    return cases.map((item) => this.staffView(item));
   }
 
   async updateCase(id: string, dto: UpdateSafetyCaseDto, actor: SafetyActor) {
@@ -122,13 +136,20 @@ export class MentorshipSafetyCenterService {
     const update: Record<string, unknown> = {
       $set: { status: dto.status, assignedTo: actor.userId, ...(dto.resolutionSummary ? { resolutionSummary: dto.resolutionSummary } : {}) },
     };
-    if (dto.internalNote) update.$push = { internalNotes: `${actor.userId}: ${dto.internalNote}` };
+    if (dto.internalNote) {
+      update.$push = {
+        internalNotes: this.encryption.encrypt(
+          `${actor.userId}: ${dto.internalNote}`,
+          'internalNotes',
+        ),
+      };
+    }
     const updated = await this.cases
       .findOneAndUpdate({ _id: id, status: current.status }, update, { new: true })
       .exec();
     if (!updated) throw new ConflictException('SAFETY_CASE_CHANGED_CONCURRENTLY');
     this.telemetry.count('mentorship_safety_case_total', { status: dto.status });
-    return updated;
+    return this.staffView(updated);
   }
 
   private assertStaff(actor: SafetyActor): void {
@@ -143,7 +164,11 @@ export class MentorshipSafetyCenterService {
       profileVisibility: d.profileVisibility,
       allowSessionRecordingRequests: d.allowSessionRecordingRequests,
       shareSessionScheduleWithTrustedContacts: d.shareSessionScheduleWithTrustedContacts,
-      trustedContacts: d.trustedContacts,
+      trustedContacts: (d.trustedContacts ?? []).map((contact) => ({
+        ...contact,
+        name: this.encryption.decrypt(contact.name, 'trustedContacts.name'),
+        email: this.encryption.decrypt(contact.email, 'trustedContacts.email'),
+      })),
       acceptedConductVersion: d.acceptedConductVersion,
     };
   }
@@ -155,6 +180,20 @@ export class MentorshipSafetyCenterService {
       status: d.status,
       sessionId: d.sessionId,
       resolutionSummary: d.resolutionSummary,
+    };
+  }
+
+  private staffView(d: SafetyCaseDocument) {
+    const value = d.toObject?.() ?? d;
+    return {
+      ...value,
+      ...(typeof d.description === 'string' && {
+        description: this.encryption.decrypt(d.description, 'description'),
+      }),
+      internalNotes: this.encryption.decryptArray(
+        d.internalNotes ?? [],
+        'internalNotes',
+      ),
     };
   }
 }

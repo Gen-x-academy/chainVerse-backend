@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { Role } from '../../common/enums/role.enum';
 import { MentorshipUser } from '../shared/mentorship-context';
+import { MentorshipFieldEncryptionService } from '../shared/mentorship-field-encryption.service';
 import { AgePolicyService } from './age-policy.service';
 import { GuardianConsentPolicy } from './guardian-consent.policy';
 import { GuardianConsentService } from './guardian-consent.service';
@@ -37,6 +38,14 @@ const GUARDIAN = '507f1f77bcf86cd799439012';
 const ENGAGEMENT = '507f1f77bcf86cd799439013';
 const PROGRAM = '507f1f77bcf86cd799439014';
 const REF = 'verified-relationship-1';
+const encryption = new MentorshipFieldEncryptionService({
+  get: (name: string) =>
+    name === 'mentorshipFieldEncryption.keys'
+      ? JSON.stringify({ test: Buffer.alloc(32, 1).toString('base64') })
+      : name === 'mentorshipFieldEncryption.activeKeyId'
+        ? 'test'
+        : undefined,
+} as never);
 
 const user = (id: string, role = Role.STUDENT): MentorshipUser => ({
   id,
@@ -205,6 +214,7 @@ describe('GuardianConsentService', () => {
       new AgePolicyService(),
       new GuardianConsentPolicy(telemetry as any),
       telemetry as any,
+      encryption,
     );
   });
 
@@ -217,6 +227,7 @@ describe('GuardianConsentService', () => {
     expect(first.inviteToken).toBe(second.inviteToken);
     expect(model.docs).toHaveLength(1);
     expect(model.docs[0].status).toBe(GuardianConsentStatus.INVITED);
+    expect(model.docs[0].verifiedRelationshipRef).not.toBe(REF);
     for (const privateKey of [
       'guardianContactHash',
       'inviteTokenHash',

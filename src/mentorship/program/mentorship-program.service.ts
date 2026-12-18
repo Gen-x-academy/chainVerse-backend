@@ -12,6 +12,8 @@ import { AuditAction } from '../../common/audit/audit-action.enum';
 import { AuditContext, systemAuditContext } from '../../common/audit/audit-context';
 import { AuditService } from '../../common/audit/audit.service';
 import { Role } from '../../common/enums/role.enum';
+import { MentorshipFieldEncryptionService } from '../shared/mentorship-field-encryption.service';
+import { FORBIDDEN_PRECISE_LOCATION_FIELDS } from '../shared/sensitive-fields';
 import { MentorshipTelemetryService } from '../mentorship-telemetry.service';
 import { ManageMentorshipProgramDto } from './dto/manage-mentorship-program.dto';
 import {
@@ -31,6 +33,7 @@ export class MentorshipProgramService {
     @InjectModel(MentorshipProgram.name) private readonly model: Model<MentorshipProgramDocument>,
     private readonly audit: AuditService,
     private readonly telemetry: MentorshipTelemetryService,
+    private readonly encryption: MentorshipFieldEncryptionService,
   ) {}
 
   async create(dto: ManageMentorshipProgramDto, actorId: string, actorRole: string, context?: AuditContext) {
@@ -44,8 +47,13 @@ export class MentorshipProgramService {
       createdBy: actorId,
       deliveryMode: dto.deliveryMode,
       remotePlatform: dto.remotePlatform,
-      remoteJoinInstructions: dto.remoteJoinInstructions,
-      location: dto.location ?? null,
+      remoteJoinInstructions: dto.remoteJoinInstructions
+        ? this.encryption.encrypt(
+            dto.remoteJoinInstructions,
+            'remoteJoinInstructions',
+          )
+        : undefined,
+      location: this.locationForStorage(dto.location),
       discoveryLabels: this.labels(dto.deliveryMode, dto.location),
       workflowStatus: MentorshipProgramWorkflowStatus.PENDING,
       lastMutationKey: dto.idempotencyKey,
@@ -61,7 +69,13 @@ export class MentorshipProgramService {
     this.assertModeFields(dto);
     const row = await this.findOwned(programId, actorId);
     if (row.lastMutationKey === dto.idempotencyKey) return this.toView(row);
-    if (row.activeBookingCount > 0 && (row.deliveryMode !== dto.deliveryMode || JSON.stringify(row.location ?? null) !== JSON.stringify(dto.location ?? null))) {
+    const locationChanged =
+      JSON.stringify(this.locationForView(row.location)) !==
+      JSON.stringify(dto.location ?? null);
+    if (
+      row.activeBookingCount > 0 &&
+      (row.deliveryMode !== dto.deliveryMode || locationChanged)
+    ) {
       this.telemetry.record('program.update.rejected_bookings', { programId, activeBookings: row.activeBookingCount });
       throw new ConflictException('MENTORSHIP_PROGRAM_BOOKINGS_PROTECT_CONFIGURATION');
     }
@@ -69,8 +83,13 @@ export class MentorshipProgramService {
     row.name = dto.name;
     row.deliveryMode = dto.deliveryMode;
     row.remotePlatform = dto.remotePlatform;
-    row.remoteJoinInstructions = dto.remoteJoinInstructions;
-    row.location = dto.location ?? null;
+    row.remoteJoinInstructions = dto.remoteJoinInstructions
+      ? this.encryption.encrypt(
+          dto.remoteJoinInstructions,
+          'remoteJoinInstructions',
+        )
+      : undefined;
+    row.location = this.locationForStorage(dto.location);
     row.discoveryLabels = this.labels(dto.deliveryMode, dto.location);
     row.workflowStatus = MentorshipProgramWorkflowStatus.PENDING;
     row.workflowError = null;
@@ -132,7 +151,10 @@ export class MentorshipProgramService {
     const remote = REMOTE_MODES.includes(dto.deliveryMode);
     const inPerson = IN_PERSON_MODES.includes(dto.deliveryMode);
     const locationInput = dto.location as (ManageMentorshipProgramDto['location'] & Record<string, unknown>) | undefined;
-    if (locationInput && ['address', 'street', 'latitude', 'longitude', 'coordinates', 'accessCode'].some((key) => key in locationInput)) {
+    if (
+      locationInput &&
+      FORBIDDEN_PRECISE_LOCATION_FIELDS.some((key) => key in locationInput)
+    ) {
       throw new BadRequestException('MENTORSHIP_PRECISE_LOCATION_FORBIDDEN');
     }
     if (remote && (!dto.remotePlatform || !dto.remoteJoinInstructions)) throw new BadRequestException('MENTORSHIP_REMOTE_FIELDS_REQUIRED');
@@ -147,6 +169,49 @@ export class MentorshipProgramService {
     return labels;
   }
   private auditView(row: MentorshipProgramDocument): Record<string, unknown> { return { id: row.id, organizationId: row.organizationId, deliveryMode: row.deliveryMode, labels: row.discoveryLabels, version: row.version, activeBookingCount: row.activeBookingCount }; }
-  private toView(row: MentorshipProgramDocument) { return { id: row.id, name: row.name, organizationId: row.organizationId, deliveryMode: row.deliveryMode, remotePlatform: row.remotePlatform ?? null, remoteJoinInstructions: row.remoteJoinInstructions ?? null, location: row.location, discoveryLabels: row.discoveryLabels, activeBookingCount: row.activeBookingCount, workflowStatus: row.workflowStatus, version: row.version }; }
+  private locationForStorage(
+    location: ManageMentorshipProgramDto['location'] | undefined,
+  ) {
+    if (!location) return null;
+    return {
+      ...location,
+      ...(location.venueLabel && {
+        venueLabel: this.encryption.encrypt(
+          location.venueLabel,
+          'location.venueLabel',
+        ),
+      }),
+    };
+  }
+  private locationForView(location: MentorshipProgramDocument['location']) {
+    if (!location) return null;
+    return {
+      ...location,
+      ...(location.venueLabel && {
+        venueLabel: this.encryption.decrypt(
+          location.venueLabel,
+          'location.venueLabel',
+        ),
+      }),
+    };
+  }
+  private toView(row: MentorshipProgramDocument) {
+    return {
+      id: row.id,
+      name: row.name,
+      organizationId: row.organizationId,
+      deliveryMode: row.deliveryMode,
+      remotePlatform: row.remotePlatform ?? null,
+      remoteJoinInstructions: this.encryption.decryptNullable(
+        row.remoteJoinInstructions ?? null,
+        'remoteJoinInstructions',
+      ),
+      location: this.locationForView(row.location),
+      discoveryLabels: row.discoveryLabels,
+      activeBookingCount: row.activeBookingCount,
+      workflowStatus: row.workflowStatus,
+      version: row.version,
+    };
+  }
   private toPublicView(row: MentorshipProgramDocument) { return { id: row.id, name: row.name, organizationId: row.organizationId, deliveryMode: row.deliveryMode, discoveryLabels: row.discoveryLabels, location: row.location ? { countryCode: row.location.countryCode, region: row.location.region, city: row.location.city } : null }; }
 }
