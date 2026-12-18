@@ -1,7 +1,17 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-argument, @typescript-eslint/require-await */
 import { ForbiddenException } from '@nestjs/common';
+import { MentorshipFieldEncryptionService } from '../shared/mentorship-field-encryption.service';
 import { MentorshipEscrowService } from './mentorship-escrow.service';
 import { EscrowFundingStatus } from './schemas/escrow-funding.schema';
+
+const encryption = new MentorshipFieldEncryptionService({
+  get: (name: string) =>
+    name === 'mentorshipFieldEncryption.keys'
+      ? JSON.stringify({ test: Buffer.alloc(32, 1).toString('base64') })
+      : name === 'mentorshipFieldEncryption.activeKeyId'
+        ? 'test'
+        : undefined,
+} as never);
 
 function build() {
   const rows: any[] = [];
@@ -25,12 +35,12 @@ function build() {
       return row;
     }),
   };
-  return { service: new MentorshipEscrowService(model) };
+  return { service: new MentorshipEscrowService(model, encryption), rows };
 }
 
 describe('MentorshipEscrowService (MENTOR-079)', () => {
   it('confirms exact funding idempotently and rejects untrusted actors', async () => {
-    const { service } = build();
+    const { service, rows } = build();
     await service.createIntent({
       agreementId: 'a1',
       expectedAmount: 100,
@@ -59,6 +69,8 @@ describe('MentorshipEscrowService (MENTOR-079)', () => {
       { userId: 'admin', roles: ['admin'] },
     );
     expect(ok.status).toBe(EscrowFundingStatus.CONFIRMED);
+    expect(rows[0].providerRef).not.toBe('p1');
+    expect(ok.providerRef).toBe('p1');
     const replay = await service.confirm(
       {
         agreementId: 'a1',

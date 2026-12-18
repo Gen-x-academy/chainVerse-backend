@@ -1,5 +1,6 @@
-export class UpdateTermsConditionsManagementDto {
-  title?: string;
-  description?: string;
-  metadata?: Record<string, unknown>;
-}
+import { PartialType } from '@nestjs/swagger';
+import { CreateTermsConditionsManagementDto } from './create-terms-conditions-management.dto';
+
+export class UpdateTermsConditionsManagementDto extends PartialType(
+  CreateTermsConditionsManagementDto,
+) {}

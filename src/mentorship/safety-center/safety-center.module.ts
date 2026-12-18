@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { MentorshipFieldEncryptionModule } from '../shared/mentorship-field-encryption.module';
 import { MetricsModule } from '../../metrics/metrics.module';
 import { MentorshipBlockingModule } from '../blocking/blocking.module';
 import { MentorshipTelemetry } from '../shared/mentorship-telemetry.service';
@@ -9,6 +10,7 @@ import { SafetyCase, SafetyCaseSchema, SafetySettings, SafetySettingsSchema } fr
 
 @Module({
   imports: [
+    MentorshipFieldEncryptionModule,
     MongooseModule.forFeature([
       { name: SafetySettings.name, schema: SafetySettingsSchema },
       { name: SafetyCase.name, schema: SafetyCaseSchema },

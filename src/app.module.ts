@@ -122,8 +122,7 @@ import { ProjectPlanningModule } from './project-planning/project-planning.modul
 
 // Mentorship
 import { MentorshipActionsModule } from './mentorship-actions/mentorship-actions.module';
-import { MentorshipReviewsModule } from './mentorship-reviews/mentorship-reviews.module';
-import { MentorshipSafetyRetentionModule } from './mentorship-safety-retention/mentorship-safety-retention.module';
+import { MentorshipReputationModule } from './mentorship-reputation/mentorship-reputation.module';
 // Mentorship operations dashboards (MENTOR-114/115/116)
 import { MentorshipOperationsModule } from './mentorship/operations/mentorship-operations.module';
 import { ReviewOutcomesModule } from './review-outcomes/review-outcomes.module';
@@ -214,8 +213,7 @@ import { WorkBreakdownModule } from './work-breakdown/work-breakdown.module';
     MentorshipModule,
     MentorshipApplicationsModule,
     MentorshipActionsModule,
-    MentorshipReviewsModule,
-    MentorshipSafetyRetentionModule,
+    MentorshipReputationModule,
     MentorshipLifecycleModule,
     MentorshipOperationsModule,
     MentorshipDeliverablesModule,

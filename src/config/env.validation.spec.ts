@@ -118,6 +118,32 @@ describe('envValidationSchema', () => {
       const { error } = validate(VALID_BASE);
       expect(error).toBeUndefined();
     });
+
+    describe('mentorship field encryption', () => {
+      it('requires an encryption keyring in production', () => {
+        const { error } = validate({ ...VALID_BASE, NODE_ENV: 'production' });
+        expect(error?.details.map((d) => d.message).join(' ')).toMatch(
+          /MENTORSHIP_FIELD_ENCRYPTION_KEYS/,
+        );
+      });
+
+      it('validates key sizes and the active key ID', () => {
+        const key = Buffer.alloc(32, 7).toString('base64');
+        const accepted = validate({
+          ...VALID_BASE,
+          MENTORSHIP_FIELD_ENCRYPTION_KEYS: JSON.stringify({ current: key }),
+          MENTORSHIP_FIELD_ENCRYPTION_ACTIVE_KEY_ID: 'current',
+        });
+        expect(accepted.error).toBeUndefined();
+
+        const rejected = validate({
+          ...VALID_BASE,
+          MENTORSHIP_FIELD_ENCRYPTION_KEYS: JSON.stringify({ current: 'short' }),
+          MENTORSHIP_FIELD_ENCRYPTION_ACTIVE_KEY_ID: 'missing',
+        });
+        expect(rejected.error).toBeDefined();
+      });
+    });
   });
 
   // ── Unknown OS variables are allowed ────────────────────────────────────

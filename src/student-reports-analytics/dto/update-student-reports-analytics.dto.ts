@@ -1,5 +1,6 @@
-export class UpdateStudentReportsAnalyticsDto {
-  title?: string;
-  description?: string;
-  metadata?: Record<string, unknown>;
-}
+import { PartialType } from '@nestjs/swagger';
+import { CreateStudentReportsAnalyticsDto } from './create-student-reports-analytics.dto';
+
+export class UpdateStudentReportsAnalyticsDto extends PartialType(
+  CreateStudentReportsAnalyticsDto,
+) {}

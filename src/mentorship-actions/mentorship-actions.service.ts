@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+import { MentorshipFieldEncryptionService } from '../mentorship/shared/mentorship-field-encryption.service';
 import {
   MentorshipActionItem,
   MentorshipActionItemDocument,
@@ -29,19 +30,24 @@ export class MentorshipActionsService {
     private readonly items: Model<MentorshipActionItemDocument>,
     @InjectModel(MentorshipMilestone.name)
     private readonly milestones: Model<MentorshipMilestoneDocument>,
+    private readonly encryption: MentorshipFieldEncryptionService,
   ) {}
 
   async createItem(assignerId: string, dto: CreateActionItemDto) {
     const due = dto.dueDate ? new Date(dto.dueDate) : null;
     if (due && Number.isNaN(due.getTime()))
       throw new BadRequestException('INVALID_DATE');
-    return this.items.create({
+    const item = await this.items.create({
       ...dto,
       assignerId,
       dueDate: due,
       reminders: (dto.reminders ?? []).map((r) => new Date(r)),
-      completionEvidence: dto.completionEvidence ?? [],
+      completionEvidence: this.encryption.encryptArray(
+        dto.completionEvidence ?? [],
+        'completionEvidence',
+      ),
     });
+    return this.itemView(item);
   }
 
   async updateItem(actorId: string, id: string, dto: UpdateActionItemDto) {
@@ -50,6 +56,12 @@ export class MentorshipActionsService {
     if (it.assignerId !== actorId && it.assigneeId !== actorId)
       throw new ForbiddenException('MENTOR_ACCESS_DENIED');
     const upd: any = { ...dto };
+    if (dto.completionEvidence) {
+      upd.completionEvidence = this.encryption.encryptArray(
+        dto.completionEvidence,
+        'completionEvidence',
+      );
+    }
     if (dto.reminders) upd.reminders = dto.reminders.map((r) => new Date(r));
     if (
       dto.status === ActionItemStatus.ACKNOWLEDGED &&
@@ -60,18 +72,20 @@ export class MentorshipActionsService {
     if (dto.status === ActionItemStatus.COMPLETED) {
       upd.completedAt = new Date();
     }
-    return this.items
+    const updated = await this.items
       .findByIdAndUpdate(id, { $set: upd }, { new: true })
       .exec();
+    return updated ? this.itemView(updated) : null;
   }
 
   async getOverdue(now = new Date()) {
-    return this.items
+    const items = await this.items
       .find({
         dueDate: { $lt: now },
         status: { $ne: ActionItemStatus.COMPLETED },
       })
       .exec();
+    return items.map((item) => this.itemView(item));
   }
 
   async createMilestone(dto: CreateMilestoneDto) {
@@ -137,5 +151,15 @@ export class MentorshipActionsService {
       if (ms?.dependencies?.length) stack.push(...ms.dependencies);
     }
     return false;
+  }
+
+  private itemView(item: MentorshipActionItemDocument) {
+    return {
+      ...(item.toObject?.() ?? item),
+      completionEvidence: this.encryption.decryptArray(
+        item.completionEvidence ?? [],
+        'completionEvidence',
+      ),
+    };
   }
 }
