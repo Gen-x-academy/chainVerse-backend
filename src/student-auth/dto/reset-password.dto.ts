@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { IsNotEmpty, IsString, MinLength } from 'class-validator';
 
 export class ResetPasswordDto {
   @ApiProperty({
@@ -6,6 +7,8 @@ export class ResetPasswordDto {
     description:
       'Reset token from the password-reset email link (64 hex characters)',
   })
+  @IsString()
+  @IsNotEmpty()
   token: string;
 
   @ApiProperty({
@@ -14,5 +17,7 @@ export class ResetPasswordDto {
     minLength: 8,
     description: 'New password, at least 8 characters',
   })
+  @IsString()
+  @MinLength(8)
   newPassword: string;
 }

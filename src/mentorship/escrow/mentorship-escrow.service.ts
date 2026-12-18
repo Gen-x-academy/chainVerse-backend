@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+import { MentorshipFieldEncryptionService } from '../shared/mentorship-field-encryption.service';
 import {
   ConfirmEscrowFundingDto,
   CreateEscrowIntentDto,
@@ -26,6 +27,7 @@ export class MentorshipEscrowService {
   constructor(
     @InjectModel(EscrowFunding.name)
     private readonly escrows: Model<EscrowFundingDocument>,
+    private readonly encryption: MentorshipFieldEncryptionService,
   ) {}
 
   private assertTrusted(actor: EscrowActor) {
@@ -43,14 +45,15 @@ export class MentorshipEscrowService {
         idempotencyKey: dto.idempotencyKey,
       })
       .exec();
-    if (existing) return existing;
-    return this.escrows.create({
+    if (existing) return this.view(existing);
+    const record = await this.escrows.create({
       ...dto,
       status: EscrowFundingStatus.PENDING,
       confirmedAmount: null,
       providerRef: null,
       confirmedAt: null,
     });
+    return this.view(record);
   }
 
   async confirm(
@@ -67,34 +70,44 @@ export class MentorshipEscrowService {
       .exec();
     if (!record) throw new BadRequestException('ESCROW_INTENT_NOT_FOUND');
 
-    if (record.status === EscrowFundingStatus.CONFIRMED) return record; // replay harmless
+    if (record.status === EscrowFundingStatus.CONFIRMED) return this.view(record); // replay harmless
     if (
       [EscrowFundingStatus.UNDERPAID, EscrowFundingStatus.OVERPAID].includes(
         record.status,
       )
     )
-      return record;
+      return this.view(record);
 
     if (dto.amount < record.expectedAmount) {
       record.status = EscrowFundingStatus.UNDERPAID;
       record.confirmedAmount = dto.amount;
-      record.providerRef = dto.providerRef;
+      record.providerRef = this.encryption.encrypt(dto.providerRef, 'providerRef');
       await record.save();
-      return record;
+      return this.view(record);
     }
     if (dto.amount > record.expectedAmount) {
       record.status = EscrowFundingStatus.OVERPAID;
       record.confirmedAmount = dto.amount;
-      record.providerRef = dto.providerRef;
+      record.providerRef = this.encryption.encrypt(dto.providerRef, 'providerRef');
       await record.save();
-      return record;
+      return this.view(record);
     }
 
     record.status = EscrowFundingStatus.CONFIRMED;
     record.confirmedAmount = dto.amount;
-    record.providerRef = dto.providerRef;
+    record.providerRef = this.encryption.encrypt(dto.providerRef, 'providerRef');
     record.confirmedAt = now;
     await record.save();
-    return record;
+    return this.view(record);
+  }
+
+  private view(record: EscrowFundingDocument) {
+    return {
+      ...(record.toObject?.() ?? record),
+      providerRef: this.encryption.decryptNullable(
+        record.providerRef,
+        'providerRef',
+      ),
+    };
   }
 }

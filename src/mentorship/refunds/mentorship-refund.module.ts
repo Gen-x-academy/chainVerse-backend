@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { MentorshipFieldEncryptionModule } from '../shared/mentorship-field-encryption.module';
 import { MetricsModule } from '../../metrics/metrics.module';
 import { MentorshipTelemetry } from '../shared/mentorship-telemetry.service';
 import { MentorshipRefundController } from './mentorship-refund.controller';
@@ -15,6 +16,7 @@ import {
  */
 @Module({
   imports: [
+    MentorshipFieldEncryptionModule,
     MongooseModule.forFeature([
       { name: RefundCalculation.name, schema: RefundCalculationSchema },
     ]),
