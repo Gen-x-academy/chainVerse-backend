@@ -22,10 +22,6 @@ export const WORKSPACE_CAPSTONE_ITEMS = [
   // CAPSTONE-025: Build project opportunity catalog
   // CAPSTONE-024: Clone archive and sunset project calls
   // CAPSTONE-023: Assign call reviewers and coordinators
-  // CAPSTONE-014: Manage profile visibility controls
-  // CAPSTONE-013: Create sponsor organization profiles
-  // CAPSTONE-012: Verify supervisor eligibility
-  // CAPSTONE-011: Build research expertise taxonomy
 ] as const;
 
 export type WorkspaceRole = 'owner' | 'maintainer' | 'member' | 'viewer';
