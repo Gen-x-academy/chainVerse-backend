@@ -34,6 +34,10 @@ export const WORKSPACE_CAPSTONE_ITEMS = [
   // CAPSTONE-005: Publish versioned capstone contracts
   // CAPSTONE-004: Add stable public project identifiers
   // CAPSTONE-003: Implement project lifecycle state machine
+  // CAPSTONE-030: Create supervisor directory search
+  // CAPSTONE-029: Recommend projects explainably
+  // CAPSTONE-028: Build project comparison workflow
+  // CAPSTONE-027: Add saved project shortlists
 ] as const;
 
 export type WorkspaceRole = 'owner' | 'maintainer' | 'member' | 'viewer';
