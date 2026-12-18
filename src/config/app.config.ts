@@ -45,6 +45,12 @@ export interface AppConfig {
     maxProposalTtlHours: number;
     sweepCron: string;
   };
+  mentorshipFieldEncryption: {
+    /** JSON map of key IDs to base64-encoded 32-byte AES keys. */
+    keys: string | undefined;
+    /** Key ID used for new values; prior IDs remain readable during rotation. */
+    activeKeyId: string;
+  };
   scholarshipFinance: {
     horizon: { testnet: string; public: string; timeoutMs: number };
     reconciliationIntervalMs: number;
@@ -218,6 +224,11 @@ export default (): AppConfig => ({
       10,
     ),
     sweepCron: process.env.MENTORSHIP_SWEEP_CRON ?? '0 */5 * * * *',
+  },
+  mentorshipFieldEncryption: {
+    keys: process.env.MENTORSHIP_FIELD_ENCRYPTION_KEYS || undefined,
+    activeKeyId:
+      process.env.MENTORSHIP_FIELD_ENCRYPTION_ACTIVE_KEY_ID ?? 'v1',
   },
   scholarshipFinance: {
     horizon: {

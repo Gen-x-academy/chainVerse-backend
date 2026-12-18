@@ -24,7 +24,7 @@ export class MentorshipProgramLocation {
   region: string;
   @Prop({ required: true, trim: true, maxlength: 120 })
   city: string;
-  @Prop({ trim: true, maxlength: 120 })
+  @Prop({ trim: true, maxlength: 1024 })
   venueLabel?: string;
 }
 export const MentorshipProgramLocationSchema = SchemaFactory.createForClass(
@@ -43,7 +43,7 @@ export class MentorshipProgram {
   deliveryMode: MentorshipDeliveryMode;
   @Prop({ trim: true, maxlength: 80 })
   remotePlatform?: string;
-  @Prop({ trim: true, maxlength: 1000 })
+  @Prop({ trim: true, maxlength: 8192 })
   remoteJoinInstructions?: string;
   @Prop({ type: MentorshipProgramLocationSchema, default: null })
   location: MentorshipProgramLocation | null;

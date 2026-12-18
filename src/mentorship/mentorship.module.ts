@@ -21,11 +21,13 @@ import {
 import { MentorDirectoryController } from './directory/mentor-directory.controller';
 import { MentorDirectoryService } from './directory/mentor-directory.service';
 import { MentorshipSessionsModule } from './sessions/mentorship-sessions.module';
+import { MentorshipAuditModule } from './shared/audit/mentorship-audit.module';
 
 @Module({
   imports: [
     MentorAvailabilityModule,
     MentorshipSessionsModule,
+    MentorshipAuditModule,
     MongooseModule.forFeature([
       { name: MentorTrustSignals.name, schema: MentorTrustSignalsSchema },
       { name: MentorProfile.name, schema: MentorProfileSchema },

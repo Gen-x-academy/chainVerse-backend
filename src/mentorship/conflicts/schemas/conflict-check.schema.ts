@@ -49,7 +49,7 @@ export class ConflictCheck {
   findings: ConflictFinding[];
 
   /** Private to staff: concatenated declared-relationship notes. */
-  @Prop({ type: String, default: null, maxlength: 2000 })
+  @Prop({ type: String, default: null, maxlength: 8192 })
   privateNotes: string | null;
 
   @Prop({ required: true, type: Date })

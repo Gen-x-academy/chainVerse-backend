@@ -52,8 +52,9 @@ Where does new code go? This page maps every folder under `src/` to the feature 
 | `student-cart/` | Cart and checkout | `student` | yes |
 | `student-saved-courses/` | Saved courses (wishlist) | `student/save` | yes |
 | `private-tutoring-bookings/` | 1-on-1 tutoring bookings | `tutoring/bookings` | no |
-| `mentorship/` | Mentorship programs, versioned application forms, eligibility preflight, review queues ([docs](mentorship/applications.md)) | `mentorship` | yes |
+| `mentorship/` | Mentorship programs, versioned application forms, eligibility preflight, review queues and append-only audit logging ([docs](mentorship/applications.md), [audit](mentorship/audit-log.md)) | `mentorship` | yes |
 | `project-workspace/` | Tenant-scoped capstone workspaces, lifecycle closure, mutual termination consent, encrypted private notes, and the resource library ([docs](project-workspace.md)) | `project-workspaces` | yes |
+| `capstone/bounded-contexts/` | Canonical capstone and research aggregate boundaries, identifiers, lifecycle transitions and invariant helpers ([docs](capstone-bounded-contexts.md)) | – | no |
 
 ## Certificates, badges and gamification
 

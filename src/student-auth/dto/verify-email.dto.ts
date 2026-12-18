@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { IsNotEmpty, IsString } from 'class-validator';
 
 export class VerifyEmailDto {
   @ApiProperty({
@@ -7,5 +8,7 @@ export class VerifyEmailDto {
     description:
       'Verification token (JWT) from the link in the verification email',
   })
+  @IsString()
+  @IsNotEmpty()
   token: string;
 }
