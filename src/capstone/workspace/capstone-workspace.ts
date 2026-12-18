@@ -18,6 +18,30 @@ export const WORKSPACE_CAPSTONE_ITEMS = [
   { id: 70, key: 'CAPSTONE-070', name: 'Record project decisions' },
   { id: 71, key: 'CAPSTONE-071', name: 'Integrate source-control references' },
   { id: 72, key: 'CAPSTONE-072', name: 'Generate project activity feed' },
+  // CAPSTONE-026: Create project opportunity detail view
+  // CAPSTONE-025: Build project opportunity catalog
+  // CAPSTONE-024: Clone archive and sunset project calls
+  // CAPSTONE-023: Assign call reviewers and coordinators
+  // CAPSTONE-014: Manage profile visibility controls
+  // CAPSTONE-013: Create sponsor organization profiles
+  // CAPSTONE-012: Verify supervisor eligibility
+  // CAPSTONE-011: Build research expertise taxonomy
+  // CAPSTONE-010: Create supervisor research profiles
+  // CAPSTONE-009: Create researcher and student project profiles
+  // CAPSTONE-008: Add capstone dependency readiness checks
+  // CAPSTONE-007: Seed realistic capstone test data
+  // CAPSTONE-006: Configure capstone policy and limits
+  // CAPSTONE-005: Publish versioned capstone contracts
+  // CAPSTONE-004: Add stable public project identifiers
+  // CAPSTONE-003: Implement project lifecycle state machine
+  // CAPSTONE-030: Create supervisor directory search
+  // CAPSTONE-029: Recommend projects explainably
+  // CAPSTONE-028: Build project comparison workflow
+  // CAPSTONE-027: Add saved project shortlists
+  // CAPSTONE-018: Version published call terms
+  // CAPSTONE-017: Create capstone project calls
+  // CAPSTONE-016: Export portable project portfolios
+  // CAPSTONE-015: Calculate profile readiness indicators
 ] as const;
 
 export type WorkspaceRole = 'owner' | 'maintainer' | 'member' | 'viewer';
