@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+import { MentorshipFieldEncryptionService } from '../shared/mentorship-field-encryption.service';
 import { isDuplicateKeyError } from '../mentorship.errors';
 import { MentorshipTelemetry } from '../shared/mentorship-telemetry.service';
 import type {
@@ -61,6 +62,7 @@ export class MentorshipRefundService {
     @InjectModel(RefundCalculation.name)
     private readonly refunds: Model<RefundCalculationDocument>,
     private readonly telemetry: MentorshipTelemetry,
+    private readonly encryption: MentorshipFieldEncryptionService,
     @Optional()
     @Inject(MENTORSHIP_REFUND_TRANSFER)
     private readonly transferPort?: RefundTransferPort,
@@ -167,7 +169,7 @@ export class MentorshipRefundService {
             status: RefundStatus.EXCEPTION_PENDING,
             exception: {
               requestedBy: actor.userId,
-              reason: dto.reason,
+              reason: this.encryption.encrypt(dto.reason, 'reason'),
               requestedRefundBps: dto.requestedRefundBps,
               requestedAt: now,
               decidedBy: null,
@@ -207,7 +209,10 @@ export class MentorshipRefundService {
             status,
             'exception.decidedBy': actor.userId,
             'exception.decidedAt': now,
-            'exception.decisionNote': dto.note ?? null,
+            'exception.decisionNote': this.encryption.encryptNullable(
+              dto.note ?? null,
+              'decisionNote',
+            ),
           },
         },
         { new: true },
@@ -254,7 +259,7 @@ export class MentorshipRefundService {
         {
           $set: {
             status: RefundStatus.TRANSFERRED,
-            transferId,
+            transferId: this.encryption.encrypt(transferId, 'transferId'),
             transferredAt: now,
             refundMinor: amountMinor,
             retainedMinor: current.heldAmountMinor - amountMinor,
@@ -285,8 +290,23 @@ export class MentorshipRefundService {
       refundBps: doc.refundBps,
       rule: doc.rule,
       policyVersion: doc.policy.version,
-      exception: doc.exception,
-      transferId: doc.transferId,
+      exception: doc.exception
+        ? {
+            ...doc.exception,
+            reason:
+              typeof doc.exception.reason === 'string'
+                ? this.encryption.decrypt(doc.exception.reason, 'reason')
+                : doc.exception.reason,
+            decisionNote: this.encryption.decryptNullable(
+              doc.exception.decisionNote,
+              'decisionNote',
+            ),
+          }
+        : null,
+      transferId: this.encryption.decryptNullable(
+        doc.transferId,
+        'transferId',
+      ),
       transferredAt: doc.transferredAt,
     };
   }

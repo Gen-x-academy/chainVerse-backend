@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { MentorshipFieldEncryptionModule } from '../mentorship/shared/mentorship-field-encryption.module';
 import { MentorshipConsentController } from './mentorship-consent.controller';
 import { MentorshipConsentService } from './mentorship-consent.service';
 import {
@@ -13,6 +14,7 @@ import {
 
 @Module({
   imports: [
+    MentorshipFieldEncryptionModule,
     MongooseModule.forFeature([
       {
         name: MentorshipSessionConsent.name,
