@@ -9,6 +9,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { createHash } from 'crypto';
 import { Model } from 'mongoose';
 import { MentorshipUser } from '../shared/mentorship-context';
+import { MentorshipFieldEncryptionService } from '../shared/mentorship-field-encryption.service';
 import { MentorshipTelemetry } from '../shared/mentorship-telemetry.service';
 import { AgePolicyService } from './age-policy.service';
 import { GuardianConsentPolicy } from './guardian-consent.policy';
@@ -53,6 +54,7 @@ export class GuardianConsentService {
     private readonly agePolicy: AgePolicyService,
     private readonly policy: GuardianConsentPolicy,
     private readonly telemetry: MentorshipTelemetry,
+    private readonly encryption: MentorshipFieldEncryptionService,
   ) {}
 
   evaluate(user: MentorshipUser, dto: EvaluateAgePolicyDto) {
@@ -147,7 +149,10 @@ export class GuardianConsentService {
       throw new ConflictException('GUARDIAN_CONSENT_SUPERSEDED');
     }
     if (
-      invite.verifiedRelationshipRef.trim().toLowerCase() !==
+      this.encryption
+        .decrypt(invite.verifiedRelationshipRef, 'verifiedRelationshipRef')
+        .trim()
+        .toLowerCase() !==
       dto.verifiedRelationshipRef.trim().toLowerCase()
     ) {
       this.count('accept', 'relationship_unverified');
@@ -392,7 +397,15 @@ export class GuardianConsentService {
     data: Partial<GuardianConsentRecord>,
   ): Promise<GuardianConsentDocument> {
     try {
-      return await this.records.create(data);
+      return await this.records.create({
+        ...data,
+        ...(data.verifiedRelationshipRef !== undefined && {
+          verifiedRelationshipRef: this.encryption.encrypt(
+            data.verifiedRelationshipRef,
+            'verifiedRelationshipRef',
+          ),
+        }),
+      });
     } catch (error) {
       if ((error as { code?: number }).code === 11000 && data.idempotencyKeyHash) {
         const existing = await this.records
@@ -450,7 +463,10 @@ export class GuardianConsentService {
     return {
       ...this.toSnapshot(record),
       relationship: record.relationship,
-      verifiedRelationshipRef: record.verifiedRelationshipRef,
+      verifiedRelationshipRef: this.encryption.decrypt(
+        record.verifiedRelationshipRef,
+        'verifiedRelationshipRef',
+      ),
       decidedBy: record.decidedBy ?? null,
     };
   }

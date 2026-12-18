@@ -1,8 +1,17 @@
 import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { MentorshipFieldEncryptionService } from '../shared/mentorship-field-encryption.service';
 import { MentorshipSafetyCenterService } from './safety-center.service';
 import { SafetyCaseStatus } from './schemas/safety.schema';
 
 const telemetry = { count: jest.fn(), event: jest.fn(), warn: jest.fn() };
+const encryption = new MentorshipFieldEncryptionService({
+  get: (name: string) =>
+    name === 'mentorshipFieldEncryption.keys'
+      ? JSON.stringify({ test: Buffer.alloc(32, 1).toString('base64') })
+      : name === 'mentorshipFieldEncryption.activeKeyId'
+        ? 'test'
+        : undefined,
+} as never);
 
 function make(caseDoc: Record<string, unknown> | null, blocking = { block: jest.fn() }) {
   const cases = {
@@ -12,7 +21,14 @@ function make(caseDoc: Record<string, unknown> | null, blocking = { block: jest.
   };
   return {
     blocking,
-    service: new MentorshipSafetyCenterService({} as never, cases as never, blocking as never, telemetry as never),
+    cases,
+    service: new MentorshipSafetyCenterService(
+      {} as never,
+      cases as never,
+      blocking as never,
+      telemetry as never,
+      encryption,
+    ),
   };
 }
 
@@ -26,9 +42,10 @@ describe('MentorshipSafetyCenterService', () => {
   });
 
   it('rejects self-reports and hides internal fields from the reporter', async () => {
-    const { service } = make(null);
+    const { service, cases } = make(null);
     await expect(service.report('u2', report)).rejects.toBeInstanceOf(ConflictException);
     const view = await service.report('u1', report);
+    expect(cases.create.mock.calls[0][0].description).not.toBe(report.description);
     expect(view).not.toHaveProperty('internalNotes');
     expect(view).not.toHaveProperty('assignedTo');
   });

@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+import { MentorshipFieldEncryptionService } from '../mentorship/shared/mentorship-field-encryption.service';
 import {
   MentorshipSessionConsent,
   MentorshipSessionConsentDocument,
@@ -26,6 +27,7 @@ export class MentorshipConsentService {
     private readonly consents: Model<MentorshipSessionConsentDocument>,
     @InjectModel(MentorshipDispute.name)
     private readonly disputes: Model<MentorshipDisputeDocument>,
+    private readonly encryption: MentorshipFieldEncryptionService,
   ) {}
 
   async setConsent(actorId: string, dto: ConsentDto) {
@@ -78,11 +80,17 @@ export class MentorshipConsentService {
     const due = new Date(dto.dueAt);
     if (Number.isNaN(due.getTime()))
       throw new BadRequestException('INVALID_DUE_DATE');
-    return this.disputes.create({
+    const dispute = await this.disputes.create({
       ...dto,
+      reason: this.encryption.encrypt(dto.reason, 'reason'),
+      evidenceRefs: this.encryption.encryptArray(
+        dto.evidenceRefs ?? [],
+        'evidenceRefs',
+      ),
       dueAt: due,
       status: DisputeStatus.OPEN,
     });
+    return this.disputeView(dispute);
   }
 
   async respondDispute(
@@ -98,26 +106,27 @@ export class MentorshipConsentService {
     ) {
       throw new BadRequestException('DISPUTE_ALREADY_CLOSED');
     }
-    return this.disputes
+    const dispute = await this.disputes
       .findByIdAndUpdate(
         disputeId,
         {
           $set: {
             status: DisputeStatus.RESPONDED,
             respondentId: responderId,
-            response,
+            response: this.encryption.encrypt(response, 'response'),
             updatedAt: new Date(),
           },
         },
         { new: true },
       )
       .exec();
+    return dispute ? this.disputeView(dispute) : null;
   }
 
   async resolveDispute(disputeId: string, resolverId: string) {
     const d = await this.disputes.findById(disputeId).exec();
     if (!d) throw new NotFoundException('DISPUTE_NOT_FOUND');
-    return this.disputes
+    const dispute = await this.disputes
       .findByIdAndUpdate(
         disputeId,
         {
@@ -130,9 +139,26 @@ export class MentorshipConsentService {
         { new: true },
       )
       .exec();
+    return dispute ? this.disputeView(dispute) : null;
   }
 
   async listDisputesForSession(sessionId: string) {
-    return this.disputes.find({ sessionId }).sort({ createdAt: -1 }).exec();
+    const disputes = await this.disputes
+      .find({ sessionId })
+      .sort({ createdAt: -1 })
+      .exec();
+    return disputes.map((dispute) => this.disputeView(dispute));
+  }
+
+  private disputeView(dispute: MentorshipDisputeDocument) {
+    return {
+      ...(dispute.toObject?.() ?? dispute),
+      reason: this.encryption.decrypt(dispute.reason, 'reason'),
+      response: this.encryption.decryptNullable(dispute.response, 'response'),
+      evidenceRefs: this.encryption.decryptArray(
+        dispute.evidenceRefs ?? [],
+        'evidenceRefs',
+      ),
+    };
   }
 }
