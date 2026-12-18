@@ -30,6 +30,10 @@ export const WORKSPACE_CAPSTONE_ITEMS = [
   // CAPSTONE-009: Create researcher and student project profiles
   // CAPSTONE-008: Add capstone dependency readiness checks
   // CAPSTONE-007: Seed realistic capstone test data
+  // CAPSTONE-006: Configure capstone policy and limits
+  // CAPSTONE-005: Publish versioned capstone contracts
+  // CAPSTONE-004: Add stable public project identifiers
+  // CAPSTONE-003: Implement project lifecycle state machine
 ] as const;
 
 export type WorkspaceRole = 'owner' | 'maintainer' | 'member' | 'viewer';
