@@ -8,6 +8,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { createHash } from 'crypto';
 import { Model } from 'mongoose';
 import { MentorshipUser } from '../shared/mentorship-context';
+import { MentorshipFieldEncryptionService } from '../shared/mentorship-field-encryption.service';
 import { MentorshipTelemetry } from '../shared/mentorship-telemetry.service';
 import { AgreementPolicy } from './agreement.policy';
 import {
@@ -56,6 +57,7 @@ export class AgreementService {
     private readonly agreements: Model<AgreementDocument>,
     private readonly policy: AgreementPolicy,
     private readonly telemetry: MentorshipTelemetry,
+    private readonly encryption: MentorshipFieldEncryptionService,
   ) {}
 
   async create(user: MentorshipUser, dto: CreateAgreementDto) {
@@ -93,7 +95,10 @@ export class AgreementService {
       approvals: [],
       version: 1,
       clientKey,
-      privateNote: this.policy.isCoordinator(user) ? dto.privateNote ?? null : null,
+      privateNote: this.encryption.encryptNullable(
+        this.policy.isCoordinator(user) ? dto.privateNote ?? null : null,
+        'privateNote',
+      ),
       activatedAt: null,
       endedAt: null,
       endReasonHash: null,
@@ -265,12 +270,16 @@ export class AgreementService {
   /** Full record for coordinators only — includes the private note. */
   async inspect(user: MentorshipUser, agreementId: string) {
     this.policy.assertCanInspect(user);
-    return this.findById(agreementId);
+    return this.coordinatorView(await this.findById(agreementId));
   }
 
   async listForProgram(user: MentorshipUser, programId: string) {
     this.policy.assertCanInspect(user);
-    return this.agreements.find({ programId }).sort({ createdAt: -1 }).exec();
+    const agreements = await this.agreements
+      .find({ programId })
+      .sort({ createdAt: -1 })
+      .exec();
+    return agreements.map((agreement) => this.coordinatorView(agreement));
   }
 
   private assertReadActor(user: MentorshipUser, agreement: AgreementDocument) {
@@ -327,7 +336,10 @@ export class AgreementService {
       currency: terms.currency,
       cancellationPolicy: terms.cancellationPolicy.trim(),
       conductPolicy: terms.conductPolicy.trim(),
-      evidenceRefs: (terms.evidenceRefs ?? []).map((ref) => ref.trim()),
+      evidenceRefs: this.encryption.encryptArray(
+        (terms.evidenceRefs ?? []).map((ref) => ref.trim()),
+        'evidenceRefs',
+      ),
     };
   }
 
@@ -357,7 +369,13 @@ export class AgreementService {
       mentorId: agreement.mentorId,
       menteeId: agreement.menteeId,
       proposalId: agreement.proposalId ?? null,
-      terms: agreement.terms,
+      terms: {
+        ...agreement.terms,
+        evidenceRefs: this.encryption.decryptArray(
+          agreement.terms.evidenceRefs ?? [],
+          'evidenceRefs',
+        ),
+      },
       termsVersion: agreement.termsVersion,
       termsHash: agreement.termsHash,
       status: agreement.status,
@@ -368,6 +386,24 @@ export class AgreementService {
       })),
       activatedAt: agreement.activatedAt ?? null,
       endedAt: agreement.endedAt ?? null,
+    };
+  }
+
+  private coordinatorView(agreement: AgreementDocument) {
+    const value = agreement.toObject?.() ?? agreement;
+    return {
+      ...value,
+      privateNote: this.encryption.decryptNullable(
+        agreement.privateNote,
+        'privateNote',
+      ),
+      terms: {
+        ...agreement.terms,
+        evidenceRefs: this.encryption.decryptArray(
+          agreement.terms.evidenceRefs ?? [],
+          'evidenceRefs',
+        ),
+      },
     };
   }
 
