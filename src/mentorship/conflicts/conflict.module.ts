@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { MetricsModule } from '../../metrics/metrics.module';
+import { MentorshipFieldEncryptionModule } from '../shared/mentorship-field-encryption.module';
 import { MentorshipTelemetry } from '../shared/mentorship-telemetry.service';
 import { ConflictAccessPolicy } from './conflict-access.policy';
 import { ConflictController } from './conflict.controller';
@@ -18,6 +19,7 @@ import {
 @Module({
   imports: [
     MetricsModule,
+    MentorshipFieldEncryptionModule,
     MongooseModule.forFeature([
       { name: ConflictCheck.name, schema: ConflictCheckSchema },
       { name: ConflictWaiver.name, schema: ConflictWaiverSchema },

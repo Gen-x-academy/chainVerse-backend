@@ -20,6 +20,7 @@
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "check:src-guard": "bash scripts/check-src-guard.sh",
+    "mentorship:rotate-field-encryption": "ts-node -r tsconfig-paths/register scripts/rotate-mentorship-field-encryption.ts",
     "seed": "ts-node -r tsconfig-paths/register src/database/seeds/seed.ts"
   },
   "dependencies": {

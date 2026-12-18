@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Role } from '../../common/enums/role.enum';
 import { MentorshipUser } from '../shared/mentorship-context';
+import { MentorshipFieldEncryptionService } from '../shared/mentorship-field-encryption.service';
 import { AgreementPolicy } from './agreement.policy';
 import { AgreementService } from './agreement.service';
 import { CreateAgreementDto, AddApprovalDto } from './dto/agreement.dto';
@@ -27,6 +28,14 @@ const MENTEE = '507f1f77bcf86cd799439002';
 const COORDINATOR = '507f1f77bcf86cd799439003';
 const OUTSIDER = '507f1f77bcf86cd799439004';
 const PROGRAM = '507f1f77bcf86cd799439005';
+const encryption = new MentorshipFieldEncryptionService({
+  get: (name: string) =>
+    name === 'mentorshipFieldEncryption.keys'
+      ? JSON.stringify({ test: Buffer.alloc(32, 1).toString('base64') })
+      : name === 'mentorshipFieldEncryption.activeKeyId'
+        ? 'test'
+        : undefined,
+} as never);
 
 const user = (id: string, role = Role.STUDENT): MentorshipUser => ({
   id,
@@ -168,6 +177,7 @@ describe('AgreementService', () => {
       model as any,
       new AgreementPolicy(telemetry as any),
       telemetry as any,
+      encryption,
     );
   });
 
@@ -178,6 +188,8 @@ describe('AgreementService', () => {
     const replay = await create();
     expect(first.id).toBe(replay.id);
     expect(model.docs).toHaveLength(1);
+    expect(model.docs[0].privateNote).not.toBe('internal coordinator note');
+    expect(model.docs[0].terms.evidenceRefs).not.toEqual(['repo-1']);
     expect(first.status).toBe(AgreementStatus.DRAFT);
     expect(first.approvals).toHaveLength(0);
     expect(first).not.toHaveProperty('privateNote');
@@ -271,6 +283,7 @@ describe('AgreementService', () => {
 
     const full = await service.inspect(user(COORDINATOR, Role.MODERATOR), draft.id);
     expect(full.privateNote).toBe('internal coordinator note');
+    expect(full.terms.evidenceRefs).toEqual(['repo-1']);
     await expect(
       service.inspect(user(MENTEE), draft.id),
     ).rejects.toBeInstanceOf(ForbiddenException);

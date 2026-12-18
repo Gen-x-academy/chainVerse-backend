@@ -115,6 +115,41 @@ export const envValidationSchema = Joi.object({
     .positive()
     .default(720),
   MENTORSHIP_SWEEP_CRON: Joi.string().default('0 */5 * * * *'),
+  // Key IDs in stored envelopes allow old keys to remain read-only during
+  // rotation while the active key is used for all new mentorship fields.
+  MENTORSHIP_FIELD_ENCRYPTION_KEYS: Joi.string()
+    .custom((value, helpers) => {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(value) as unknown;
+      } catch {
+        return helpers.error('any.invalid');
+      }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return helpers.error('any.invalid');
+      }
+      const keys = parsed as Record<string, unknown>;
+      if (
+        Object.keys(keys).length === 0 ||
+        Object.entries(keys).some(([id, encoded]) => {
+          if (
+            !/^[A-Za-z0-9._-]{1,32}$/.test(id) ||
+            typeof encoded !== 'string'
+          ) {
+            return true;
+          }
+          const bytes = Buffer.from(encoded, 'base64');
+          return bytes.length !== 32 || bytes.toString('base64') !== encoded;
+        })
+      ) {
+        return helpers.error('any.invalid');
+      }
+      return value;
+    })
+    .when('NODE_ENV', { is: 'production', then: Joi.required() }),
+  MENTORSHIP_FIELD_ENCRYPTION_ACTIVE_KEY_ID: Joi.string()
+    .pattern(/^[A-Za-z0-9._-]{1,32}$/)
+    .default('v1'),
   // ─── Scholarship disbursements ──────────────────────────────────────────────
   // Secret key of the treasury account that signs scholarship payouts. Optional:
   // when unset the executor refuses to run, so payouts fail closed.
@@ -226,6 +261,26 @@ export const envValidationSchema = Joi.object({
   // Project workspace private-note encryption (CAPSTONE-067)
   PROJECT_NOTES_ENCRYPTION_KEY: Joi.string().min(32).optional(),
   PROJECT_NOTES_ENCRYPTION_KEY_ID: Joi.string().max(64).default('v1'),
+}).custom((value, helpers) => {
+  const configured = value.MENTORSHIP_FIELD_ENCRYPTION_KEYS as
+    | string
+    | undefined;
+  if (configured) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(configured) as unknown;
+    } catch {
+      return helpers.error('any.invalid');
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return helpers.error('any.invalid');
+    }
+    const keys = parsed as Record<string, unknown>;
+    if (!Object.hasOwn(keys, value.MENTORSHIP_FIELD_ENCRYPTION_ACTIVE_KEY_ID)) {
+      return helpers.error('any.invalid');
+    }
+  }
+  return value;
 });
 
 /**

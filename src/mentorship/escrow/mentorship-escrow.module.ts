@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { MentorshipFieldEncryptionModule } from '../shared/mentorship-field-encryption.module';
 import { MentorshipEscrowController } from './mentorship-escrow.controller';
 import { MentorshipEscrowService } from './mentorship-escrow.service';
 import {
@@ -9,6 +10,7 @@ import {
 
 @Module({
   imports: [
+    MentorshipFieldEncryptionModule,
     MongooseModule.forFeature([
       { name: EscrowFunding.name, schema: EscrowFundingSchema },
     ]),
