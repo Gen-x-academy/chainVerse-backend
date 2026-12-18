@@ -38,6 +38,10 @@ export const WORKSPACE_CAPSTONE_ITEMS = [
   // CAPSTONE-029: Recommend projects explainably
   // CAPSTONE-028: Build project comparison workflow
   // CAPSTONE-027: Add saved project shortlists
+  // CAPSTONE-018: Version published call terms
+  // CAPSTONE-017: Create capstone project calls
+  // CAPSTONE-016: Export portable project portfolios
+  // CAPSTONE-015: Calculate profile readiness indicators
 ] as const;
 
 export type WorkspaceRole = 'owner' | 'maintainer' | 'member' | 'viewer';
