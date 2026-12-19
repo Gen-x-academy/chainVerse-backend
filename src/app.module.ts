@@ -136,6 +136,12 @@ import { ProposalEvidenceModule } from './proposal-evidence/proposal-evidence.mo
 import { ProposalEligibilityModule } from './proposal-eligibility/proposal-eligibility.module';
 // Team conflicts of interest (CAPSTONE-045)
 import { TeamConflictsModule } from './team-conflicts/team-conflicts.module';
+// Research theme subscriptions (CAPSTONE-031)
+import { ResearchThemeSubscriptionsModule } from './research-theme-subscriptions/research-theme-subscriptions.module';
+// Capstone proposal drafts and autosave revisions (CAPSTONE-033/034)
+import { CapstoneProposalsModule } from './capstone-proposals/capstone-proposals.module';
+// Public discovery protection (CAPSTONE-032)
+import { DiscoveryProtectionModule } from './discovery-protection/discovery-protection.module';
 
 @Module({
   imports: [
@@ -297,6 +303,9 @@ import { TeamConflictsModule } from './team-conflicts/team-conflicts.module';
     ProposalEvidenceModule,
     ProposalEligibilityModule,
     TeamConflictsModule,
+    ResearchThemeSubscriptionsModule,
+    CapstoneProposalsModule,
+    DiscoveryProtectionModule,
   ],
   controllers: [AppController],
   providers: [
