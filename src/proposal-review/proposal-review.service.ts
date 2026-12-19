@@ -17,6 +17,7 @@ import {
   CreateQueueDto,
   CreateRevisionCycleDto,
   CreateRubricDto,
+  LinkProposalToQueueDto,
   ProposalViewDto,
   QueueViewDto,
   ReviewerProposalViewDto,
@@ -75,6 +76,86 @@ export class ProposalReviewService {
       );
       return { id: proposal.id, title: proposal.title };
     });
+  }
+
+  async linkProposalToQueue(
+    actor: ReviewActor,
+    dto: LinkProposalToQueueDto,
+  ): Promise<QueueViewDto> {
+    const context = this.actor(actor);
+    this.authorize(context, ADMIN_ROLES);
+    const input = await this.valid(LinkProposalToQueueDto, dto);
+    const store = this.store(context);
+    const queue = this.find(context, store.queues, input.queueId, 'queue');
+    const proposal = this.find(
+      context,
+      store.proposals,
+      input.proposalId,
+      'proposal',
+    );
+    if (proposal.tenantId !== context.tenantId) {
+      throw new ForbiddenDomainException(
+        'Proposal belongs to a different tenant',
+        ErrorCode.AUTH_INSUFFICIENT_PERMISSIONS,
+      );
+    }
+    if (queue.tenantId !== context.tenantId) {
+      throw new ForbiddenDomainException(
+        'Queue belongs to a different tenant',
+        ErrorCode.AUTH_INSUFFICIENT_PERMISSIONS,
+      );
+    }
+    if (input.revisionCycleId) {
+      const cycle = this.find(
+        context,
+        store.cycles,
+        input.revisionCycleId,
+        'revision-cycle',
+      );
+      if (cycle.proposalId !== proposal.id) {
+        throw new ValidationDomainException(
+          'Revision cycle belongs to a different proposal',
+          ErrorCode.VAL_INVALID_INPUT,
+          { fields: ['revisionCycleId'] },
+        );
+      }
+      if (!cycle.open) {
+        throw new BusinessRuleException(
+          'Revision cycle is closed',
+          ErrorCode.BIZ_INVALID_STATE_TRANSITION,
+        );
+      }
+    }
+    const key = `${queue.id}:${proposal.id}`;
+    return this.repository.withLock(
+      `${context.tenantId}:queue-link:${key}`,
+      () =>
+        this.mutate(context, 'queue.link-proposal', input, () => {
+          if (store.assignments.has(key)) {
+            throw new ResourceConflictException(
+              'Proposal is already linked to this queue',
+              ErrorCode.RES_ALREADY_EXISTS,
+            );
+          }
+          store.assignments.set(key, {
+            key,
+            tenantId: context.tenantId,
+            queueId: queue.id,
+            proposalId: proposal.id,
+            reviewerId: context.actorId,
+            reviewerRoles: [...ADMIN_ROLES],
+            createdAt: new Date().toISOString(),
+          });
+          this.audit(
+            context,
+            input.idempotencyKey,
+            'queue.proposal-linked',
+            'queue',
+            queue.id,
+          );
+          return this.queueView(queue, store);
+        }),
+    );
   }
 
   async createRubric(
@@ -276,7 +357,9 @@ export class ProposalReviewService {
     this.find(context, store.proposals, input.proposalId, 'proposal');
     const existing = [...store.cycles.values()].find(
       (cycle) =>
-        cycle.proposalId === input.proposalId && cycle.round === input.round,
+        cycle.tenantId === context.tenantId &&
+        cycle.proposalId === input.proposalId &&
+        cycle.round === input.round,
     );
     if (existing) {
       throw new ResourceConflictException(
@@ -348,6 +431,12 @@ export class ProposalReviewService {
         'Revision cycle belongs to a different proposal',
         ErrorCode.VAL_INVALID_INPUT,
         { fields: ['revisionCycleId'] },
+      );
+    }
+    if (cycle && cycle.tenantId !== context.tenantId) {
+      throw new ForbiddenDomainException(
+        'Revision cycle belongs to a different tenant',
+        ErrorCode.AUTH_INSUFFICIENT_PERMISSIONS,
       );
     }
     if (cycle && !cycle.open) {
@@ -466,6 +555,19 @@ export class ProposalReviewService {
       );
     }
     return record;
+  }
+
+  private assertTenantBoundary(
+    actor: ReviewActor,
+    record: { tenantId: string },
+    label: string,
+  ): void {
+    if (record.tenantId !== actor.tenantId) {
+      throw new ForbiddenDomainException(
+        `${label} belongs to a different tenant`,
+        ErrorCode.AUTH_INSUFFICIENT_PERMISSIONS,
+      );
+    }
   }
 
   private async valid<T extends object>(

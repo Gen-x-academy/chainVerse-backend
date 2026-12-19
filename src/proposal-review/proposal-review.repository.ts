@@ -12,6 +12,47 @@ export interface ProposalRecord {
   applicantEmail: string;
   organizationIdentifier: string;
   createdAt: string;
+  /** CAPSTONE-033: optional linkage to a capstone call and draft workspace. */
+  callId?: string;
+  draftId?: string;
+  /** CAPSTONE-034: current revision token for optimistic concurrency. */
+  revision?: number;
+  updatedAt?: string;
+}
+
+export interface ProposalDraftRecord {
+  id: string;
+  tenantId: string;
+  ownerActorId: string;
+  callId?: string;
+  title: string;
+  abstract: string;
+  problem: string;
+  objectives: string[];
+  methods: string;
+  expectedOutputs: string[];
+  timeline: string;
+  risks: string;
+  resources: string;
+  preferredRoles: string[];
+  /** CAPSTONE-034: monotonic revision token for conflict detection. */
+  revision: number;
+  /** Per-field last-modified timestamps (ISO strings) for resumable autosave. */
+  fieldTimestamps: Record<string, string>;
+  status: 'draft' | 'submitted';
+  createdAt: string;
+  updatedAt: string;
+  lastSavedAt: string;
+}
+
+export interface ProposalDraftRevisionRecord {
+  id: string;
+  tenantId: string;
+  draftId: string;
+  revision: number;
+  snapshot: Omit<ProposalDraftRecord, 'fieldTimestamps'>;
+  actorId: string;
+  createdAt: string;
 }
 
 export interface QueueRecord {
@@ -96,6 +137,9 @@ export interface TenantStore {
   reviews: Map<string, ReviewRecord>;
   idempotency: Map<string, IdempotencyRecord>;
   audit: AuditEntry[];
+  /** CAPSTONE-033/034: capstone proposal drafts and their revision history. */
+  drafts: Map<string, ProposalDraftRecord>;
+  draftRevisions: Map<string, ProposalDraftRevisionRecord[]>;
 }
 
 export class ProposalReviewRepository {
@@ -114,6 +158,8 @@ export class ProposalReviewRepository {
         reviews: new Map(),
         idempotency: new Map(),
         audit: [],
+        drafts: new Map(),
+        draftRevisions: new Map(),
       };
       this.stores.set(tenantId, store);
     }

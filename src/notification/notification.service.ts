@@ -14,6 +14,12 @@ import { FindNotificationsDto } from './dto/find-notifications.dto';
 const MANDATORY_EVENTS = new Set(['welcome', 'password_reset', 'security']);
 
 /**
+ * CAPSTONE-031: research theme subscription alerts are consent-aware and
+ * must respect user opt-outs (they are never mandatory).
+ */
+export const RESEARCH_THEME_ALERT_TYPE = 'research_theme_alert';
+
+/**
  * Minimal shape of user account-settings documents used for preference checks.
  * Both student and tutor settings share this surface.
  */
@@ -103,6 +109,59 @@ export class NotificationService {
         if (winner) {
           return winner;
         }
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * CAPSTONE-031: dispatch a research theme alert with consent enforcement and
+   * idempotent deduplication.
+   *
+   * - Respects the recipient's opt-out preferences (never mandatory).
+   * - When a `dedupKey` is supplied, an existing notification with the same
+   *   `userId` + `dedupKey` is returned instead of creating a duplicate, so
+   *   concurrent requests and retries cannot produce duplicate alerts.
+   * - Uses an atomic upsert on the unique `(userId, dedupKey)` index to stay
+   *   safe under concurrency.
+   */
+  async createResearchThemeAlert(
+    payload: CreateNotificationDto,
+    prefs?: UserPreferences,
+    dedupKey?: string,
+  ): Promise<Notification | null> {
+    const alertPayload: CreateNotificationDto = {
+      ...payload,
+      type: RESEARCH_THEME_ALERT_TYPE,
+    };
+
+    if (!this.shouldSend(alertPayload.type, prefs)) {
+      return null;
+    }
+
+    if (!dedupKey) {
+      const notification = new this.notificationModel(alertPayload);
+      return notification.save();
+    }
+
+    const filter = { userId: alertPayload.userId, dedupKey };
+    const update = {
+      $setOnInsert: { ...alertPayload, dedupKey },
+    };
+
+    try {
+      const result = await this.notificationModel
+        .findOneAndUpdate(filter, update, {
+          upsert: true,
+          new: true,
+          setDefaultsOnInsert: true,
+        })
+        .exec();
+      return result;
+    } catch (error: any) {
+      // Duplicate key race: another concurrent request inserted first.
+      if (error?.code === 11000) {
+        return this.notificationModel.findOne(filter).exec();
       }
       throw error;
     }
