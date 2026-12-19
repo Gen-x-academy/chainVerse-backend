@@ -97,10 +97,34 @@ export const queueLength = new client.Gauge({
   registers: [register],
 });
 
+// Capstone proposal metrics (CAPSTONE-038/039/040/046)
+// Labels intentionally exclude any private proposal, research, identity, or financial content.
+export const proposalSubmissionTotal = new client.Counter({
+  name: 'alian_structure_proposal_submissions_total',
+  help: 'Total number of capstone proposal submission attempts',
+  labelNames: ['outcome'],
+  registers: [register],
+});
+
 // CAPSTONE-031: research theme subscription metrics (no private payload labels)
 export const subscriptionMatchesTotal = new client.Counter({
   name: 'alian_structure_subscription_matches_total',
   help: 'Total number of newly matching opportunities detected for subscriptions',
+  labelNames: ['outcome'],
+  registers: [register],
+});
+
+export const proposalSubmissionDuration = new client.Histogram({
+  name: 'alian_structure_proposal_submission_duration_seconds',
+  help: 'Duration of atomic capstone proposal submission in seconds',
+  labelNames: ['outcome'],
+  buckets: [0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10],
+  registers: [register],
+});
+
+export const proposalWithdrawalTotal = new client.Counter({
+  name: 'alian_structure_proposal_withdrawals_total',
+  help: 'Total number of capstone proposal withdrawal attempts',
   labelNames: ['outcome'],
   registers: [register],
 });
@@ -147,6 +171,40 @@ export const proposalAutosaveTotal = new client.Counter({
   name: 'alian_structure_proposal_autosave_total',
   help: 'Total number of proposal autosave attempts',
   labelNames: ['outcome'],
+  registers: [register],
+});
+
+export const proposalResubmissionTotal = new client.Counter({
+  name: 'alian_structure_proposal_resubmissions_total',
+  help: 'Total number of linked capstone proposal resubmission attempts',
+  labelNames: ['outcome'],
+  registers: [register],
+});
+
+export const proposalDuplicateActiveRejectionsTotal = new client.Counter({
+  name: 'alian_structure_proposal_duplicate_active_rejections_total',
+  help: 'Total number of rejected duplicate active proposal submissions',
+  registers: [register],
+});
+
+export const proposalIdempotentReplaysTotal = new client.Counter({
+  name: 'alian_structure_proposal_idempotent_replays_total',
+  help: 'Total number of idempotent proposal request replays served',
+  labelNames: ['operation'],
+  registers: [register],
+});
+
+export const proposalTimelineQueriesTotal = new client.Counter({
+  name: 'alian_structure_proposal_timeline_queries_total',
+  help: 'Total number of proposal history/timeline queries',
+  labelNames: ['outcome'],
+  registers: [register],
+});
+
+export const workloadLimitRejectionsTotal = new client.Counter({
+  name: 'alian_structure_workload_limit_rejections_total',
+  help: 'Total number of participant workload limit rejections',
+  labelNames: ['limit_type'],
   registers: [register],
 });
 

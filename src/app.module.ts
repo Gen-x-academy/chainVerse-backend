@@ -130,6 +130,8 @@ import { ReviewOutcomesModule } from './review-outcomes/review-outcomes.module';
 import { ProjectWorkspaceModule } from './project-workspace/project-workspace.module';
 // Work Breakdown Structures (CAPSTONE-058)
 import { WorkBreakdownModule } from './work-breakdown/work-breakdown.module';
+// Capstone proposals (CAPSTONE-038/039/040/046)
+import { CapstoneProposalModule } from './capstone-proposal/capstone-proposal.module';
 // Research theme subscriptions (CAPSTONE-031)
 import { ResearchThemeSubscriptionsModule } from './research-theme-subscriptions/research-theme-subscriptions.module';
 // Capstone proposal drafts and autosave revisions (CAPSTONE-033/034)
@@ -293,6 +295,7 @@ import { DiscoveryProtectionModule } from './discovery-protection/discovery-prot
     MentorshipOperationsModule,
     ProjectWorkspaceModule,
     WorkBreakdownModule,
+    CapstoneProposalModule,
     ResearchThemeSubscriptionsModule,
     CapstoneProposalsModule,
     DiscoveryProtectionModule,
