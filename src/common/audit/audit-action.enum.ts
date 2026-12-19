@@ -37,6 +37,15 @@ export enum AuditAction {
   ORGANIZATION_INVITATION_ACCEPTED = 'organization_invitation.accepted',
   ORGANIZATION_INVITATION_REVOKED = 'organization_invitation.revoked',
 
+  // Career employer (src/career-employer)
+  CAREER_EMPLOYER_PROFILE_CREATED = 'career_employer_profile.created',
+  CAREER_EMPLOYER_PROFILE_UPDATED = 'career_employer_profile.updated',
+  CAREER_EMPLOYER_PROFILE_STATUS_CHANGED = 'career_employer_profile.status_changed',
+  CAREER_EMPLOYER_POLICY_UPSERTED = 'career_employer_policy.upserted',
+  CAREER_EMPLOYER_BADGE_UPDATED = 'career_employer_badge.updated',
+  CAREER_EMPLOYER_SUSPENSION_APPLIED = 'career_employer_suspension.applied',
+  CAREER_EMPLOYER_SUSPENSION_LIFTED = 'career_employer_suspension.lifted',
+
   // Mentorship delivery and scoped staffing (src/mentorship)
   MENTORSHIP_PROGRAM_CREATED = 'mentorship_program.created',
   MENTORSHIP_PROGRAM_UPDATED = 'mentorship_program.updated',
