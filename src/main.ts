@@ -9,6 +9,7 @@ import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
 import { DeprecationInterceptor } from './common/deprecation/deprecation.interceptor';
+import { DiscoveryProtectionMiddleware } from './discovery/discovery-protection.middleware';
 
 // Note: standalone src/express/ server has been removed — all routes are served by NestJS.
 async function bootstrap() {
@@ -30,6 +31,11 @@ async function bootstrap() {
   // Security headers
   app.use(helmet());
 
+  // CAPSTONE-032: protect public discovery from scraping (rate limits,
+  // enumeration resistance, bot controls and cache policy). Registered before
+  // routing so it applies to every public discovery endpoint.
+  app.use(DiscoveryProtectionMiddleware.create());
+
   // Configure CORS
   app.enableCors({
     origin: process.env.ALLOWED_ORIGINS?.split(',') ?? [
@@ -37,7 +43,16 @@ async function bootstrap() {
     ],
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-ID'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'X-Request-ID',
+      'Idempotency-Key',
+      'X-Cursor',
+      'X-Page-Cursor',
+      'X-Requested-With',
+    ],
+    exposedHeaders: ['X-Request-ID', 'X-RateLimit-Limit', 'X-RateLimit-Remaining', 'X-RateLimit-Reset', 'Retry-After', 'X-Next-Cursor'],
   });
 
   app.useGlobalPipes(
@@ -72,6 +87,22 @@ async function bootstrap() {
     const document = SwaggerModule.createDocument(app, config);
     SwaggerModule.setup('api/docs', app, document);
     console.log('Swagger UI available at /api/docs');
+  } else {
+    // Keep OpenAPI generation available for tooling even when the UI is disabled.
+    const config = new DocumentBuilder()
+      .setTitle('ChainVerse API')
+      .setDescription('ChainVerse backend REST API documentation')
+      .setVersion('1.0')
+      .addBearerAuth(
+        { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+        'access-token',
+      )
+      .build();
+
+    const document = SwaggerModule.createDocument(app, config);
+    SwaggerModule.setup('api/docs', app, document, {
+      swaggerOptions: { supportedSubmitMethods: [] },
+    });
   }
 
   app.enableShutdownHooks();

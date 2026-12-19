@@ -18,6 +18,11 @@ import { NotificationControllerV2 } from './notification.controller.v2';
   ],
   controllers: [NotificationController, NotificationControllerV2],
   providers: [NotificationService],
-  exports: [NotificationService],
+  exports: [
+    NotificationService,
+    MongooseModule.forFeature([
+      { name: Notification.name, schema: NotificationSchema },
+    ]),
+  ],
 })
 export class NotificationModule {}
