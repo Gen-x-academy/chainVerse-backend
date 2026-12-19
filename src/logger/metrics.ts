@@ -140,3 +140,70 @@ export const charterOperationDuration = new client.Histogram({
   buckets: [0.01, 0.05, 0.1, 0.3, 0.5, 1, 2, 5],
   registers: [register],
 });
+
+// CAPSTONE-031: research theme subscription metrics (no private payload labels)
+export const subscriptionMatchesTotal = new client.Counter({
+  name: 'alian_structure_subscription_matches_total',
+  help: 'Total number of newly matching opportunities detected for subscriptions',
+  labelNames: ['outcome'],
+  registers: [register],
+});
+
+export const subscriptionAlertsDispatchedTotal = new client.Counter({
+  name: 'alian_structure_subscription_alerts_dispatched_total',
+  help: 'Total number of consent-aware subscription alerts dispatched',
+  labelNames: ['channel', 'outcome'],
+  registers: [register],
+});
+
+export const subscriptionAlertDuration = new client.Histogram({
+  name: 'alian_structure_subscription_alert_duration_seconds',
+  help: 'Duration of subscription alert dispatch processing in seconds',
+  labelNames: ['outcome'],
+  buckets: [0.05, 0.1, 0.3, 0.5, 1, 3, 5, 10, 30],
+  registers: [register],
+});
+
+// CAPSTONE-032: public discovery protection metrics
+export const discoveryRequestsThrottledTotal = new client.Counter({
+  name: 'alian_structure_discovery_requests_throttled_total',
+  help: 'Total number of public discovery requests throttled by rate limits',
+  labelNames: ['scope'],
+  registers: [register],
+});
+
+export const discoveryBotBlockedTotal = new client.Counter({
+  name: 'alian_structure_discovery_bot_blocked_total',
+  help: 'Total number of public discovery requests blocked by bot controls',
+  labelNames: ['reason'],
+  registers: [register],
+});
+
+export const discoveryEnumerationSuspectedTotal = new client.Counter({
+  name: 'alian_structure_discovery_enumeration_suspected_total',
+  help: 'Total number of suspected enumeration attempts on public discovery',
+  labelNames: ['scope'],
+  registers: [register],
+});
+
+// CAPSTONE-034: proposal autosave metrics (no private payload labels)
+export const proposalAutosaveTotal = new client.Counter({
+  name: 'alian_structure_proposal_autosave_total',
+  help: 'Total number of proposal autosave attempts',
+  labelNames: ['outcome'],
+  registers: [register],
+});
+
+export const proposalAutosaveConflictsTotal = new client.Counter({
+  name: 'alian_structure_proposal_autosave_conflicts_total',
+  help: 'Total number of proposal autosave revision conflicts detected',
+  labelNames: ['resolution'],
+  registers: [register],
+});
+
+export const proposalRevisionTotal = new client.Counter({
+  name: 'alian_structure_proposal_revision_total',
+  help: 'Total number of proposal revisions persisted',
+  labelNames: ['outcome'],
+  registers: [register],
+});
