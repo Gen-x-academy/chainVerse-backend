@@ -32,6 +32,7 @@ export class MentorshipEngagement {
   termsHash!: string;
 
   @Prop({
+    type: String,
     required: true,
     enum: Object.values(EngagementStatus),
     default: EngagementStatus.ACTIVE,

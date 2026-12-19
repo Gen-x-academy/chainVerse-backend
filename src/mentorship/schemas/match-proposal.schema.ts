@@ -27,13 +27,13 @@ export class ProposalInitiator {
   @Prop({ required: true })
   platformRole!: string;
 
-  @Prop({ required: true, enum: Object.values(InitiatorKind) })
+  @Prop({ type: String, required: true, enum: Object.values(InitiatorKind) })
   kind!: InitiatorKind;
 }
 
 @Schema({ _id: false })
 export class ProposalApproval {
-  @Prop({ required: true, enum: Object.values(ParticipantRole) })
+  @Prop({ type: String, required: true, enum: Object.values(ParticipantRole) })
   participantRole!: ParticipantRole;
 
   @Prop({ required: true })
@@ -64,7 +64,7 @@ export class CoordinatorRecord {
 
 @Schema({ _id: false })
 export class ProposalOverride {
-  @Prop({ required: true, enum: Object.values(SoftCheck) })
+  @Prop({ type: String, required: true, enum: Object.values(SoftCheck) })
   check!: SoftCheck;
 
   @Prop({ required: true })
@@ -134,6 +134,7 @@ export class MatchProposal {
   initiatorNote!: string | null;
 
   @Prop({
+    type: String,
     required: true,
     enum: Object.values(ProposalStatus),
     default: ProposalStatus.PENDING,
