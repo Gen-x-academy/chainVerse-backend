@@ -37,6 +37,13 @@ export enum AuditAction {
   ORGANIZATION_INVITATION_ACCEPTED = 'organization_invitation.accepted',
   ORGANIZATION_INVITATION_REVOKED = 'organization_invitation.revoked',
 
+  // Career verification/visibility/readiness (src/career-verification)
+  CAREER_EMPLOYER_VERIFICATION_SUBMITTED = 'career_employer_verification.submitted',
+  CAREER_EMPLOYER_VERIFICATION_REVIEWED = 'career_employer_verification.reviewed',
+  CAREER_CANDIDATE_VERIFICATION_SUBMITTED = 'career_candidate_verification.submitted',
+  CAREER_CANDIDATE_VERIFICATION_REVIEWED = 'career_candidate_verification.reviewed',
+  CAREER_VISIBILITY_UPDATED = 'career_visibility.updated',
+  CAREER_READINESS_COMPUTED = 'career_readiness.computed',
   // Career workspace (src/career-workspace)
   CAREER_ROLE_SWITCHED = 'career_role_context.switched',
   CAREER_PROFILE_EXPORTED = 'career_profile_export.created',
