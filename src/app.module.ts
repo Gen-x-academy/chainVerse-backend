@@ -130,6 +130,12 @@ import { ReviewOutcomesModule } from './review-outcomes/review-outcomes.module';
 import { ProjectWorkspaceModule } from './project-workspace/project-workspace.module';
 // Work Breakdown Structures (CAPSTONE-058)
 import { WorkBreakdownModule } from './work-breakdown/work-breakdown.module';
+// Research theme subscriptions (CAPSTONE-031)
+import { ResearchThemeSubscriptionsModule } from './research-theme-subscriptions/research-theme-subscriptions.module';
+// Capstone proposal drafts and autosave revisions (CAPSTONE-033/034)
+import { CapstoneProposalsModule } from './capstone-proposals/capstone-proposals.module';
+// Public discovery protection (CAPSTONE-032)
+import { DiscoveryProtectionModule } from './discovery-protection/discovery-protection.module';
 // Team membership changes (CAPSTONE-047)
 import { TeamMembershipModule } from './team-membership/team-membership.module';
 
@@ -289,6 +295,9 @@ import { TeamMembershipModule } from './team-membership/team-membership.module';
     MentorshipOperationsModule,
     ProjectWorkspaceModule,
     WorkBreakdownModule,
+    ResearchThemeSubscriptionsModule,
+    CapstoneProposalsModule,
+    DiscoveryProtectionModule,
     TeamMembershipModule,
   ],
   controllers: [AppController],
