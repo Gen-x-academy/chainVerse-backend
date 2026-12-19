@@ -109,6 +109,21 @@ export const DomainEvents = {
 
   /** Fired after a library item is returned and a receipt is created. */
   LIBRARY_RETURN_RECEIPT_CREATED: 'library.return.receipt_created',
+
+  /** Fired after a user creates a research theme / saved-search subscription (CAPSTONE-031). */
+  RESEARCH_THEME_SUBSCRIPTION_CREATED: 'research-theme.subscription.created',
+
+  /** Fired after a research theme subscription is updated or paused (CAPSTONE-031). */
+  RESEARCH_THEME_SUBSCRIPTION_UPDATED: 'research-theme.subscription.updated',
+
+  /** Fired after a research theme subscription is removed (CAPSTONE-031). */
+  RESEARCH_THEME_SUBSCRIPTION_DELETED: 'research-theme.subscription.deleted',
+
+  /** Fired once per newly matching opportunity for a subscription, deduplicated (CAPSTONE-031). */
+  RESEARCH_THEME_OPPORTUNITY_MATCHED: 'research-theme.opportunity.matched',
+
+  /** Fired when a public discovery request is rejected by scraping/bot controls (CAPSTONE-032). */
+  DISCOVERY_SCRAPING_BLOCKED: 'discovery.scraping.blocked',
 } as const;
 
 export type DomainEventName = (typeof DomainEvents)[keyof typeof DomainEvents];
