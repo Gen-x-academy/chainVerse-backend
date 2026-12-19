@@ -136,6 +136,89 @@ describe('CapstoneConductController HTTP integration', () => {
       .expect(400);
   });
 
+  it('enforces guards, validation, and tenant scoping on charter acceptance', async () => {
+    const admin = token('admin-1', 'admin');
+    const stu = token('stu-1', 'student');
+    const otherTenant = '/capstone-conduct/tenants/tenant-b';
+    const acceptanceBody = (key: string) => ({
+      idempotencyKey: key,
+      charterVersion: 1,
+      charterHash: 'c'.repeat(64),
+      expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+    });
+
+    await request(app.getHttpServer())
+      .post(`${base}/charters/acceptances`)
+      .send(acceptanceBody('http-charter-0001'))
+      .expect(401);
+
+    await request(app.getHttpServer())
+      .post(`${base}/charters/acceptances`)
+      .set('Authorization', admin)
+      .send(acceptanceBody('http-charter-0001'))
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .post(`${base}/charters/acceptances`)
+      .set('Authorization', stu)
+      .send({ ...acceptanceBody('http-charter-0001'), charterHash: 'short' })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .post(`${base}/charters/acceptances`)
+      .set('Authorization', stu)
+      .send({ ...acceptanceBody('http-charter-0001'), extra: true })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .post(`${base}/charters/acceptances`)
+      .set('Authorization', stu)
+      .send({
+        ...acceptanceBody('http-charter-0001'),
+        expiresAt: new Date(Date.now() - 60_000).toISOString(),
+      })
+      .expect(400);
+
+    const accepted = await request(app.getHttpServer())
+      .post(`${base}/charters/acceptances`)
+      .set('Authorization', stu)
+      .send(acceptanceBody('http-charter-0002'))
+      .expect(201);
+    expect(accepted.body).toMatchObject({
+      charterVersion: 1,
+      charterHash: 'c'.repeat(64),
+    });
+    expect(accepted.body).not.toHaveProperty('actorUserId');
+
+    const replay = await request(app.getHttpServer())
+      .post(`${base}/charters/acceptances`)
+      .set('Authorization', stu)
+      .send(acceptanceBody('http-charter-0002'))
+      .expect(201);
+    expect(replay.body.id).toBe(accepted.body.id);
+
+    await request(app.getHttpServer())
+      .get(`${base}/charters/acceptances`)
+      .set('Authorization', stu)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body).toHaveLength(1);
+      });
+
+    await request(app.getHttpServer())
+      .get(`${otherTenant}/charters/acceptances`)
+      .set('Authorization', stu)
+      .expect(200)
+      .expect((res) => {
+        expect(res.body).toHaveLength(0);
+      });
+
+    await request(app.getHttpServer())
+      .get(`${base}/charters/acceptances`)
+      .set('Authorization', admin)
+      .expect(403);
+  });
+
   it('keeps breach references and audit restricted', async () => {
     const admin = token('admin-1', 'admin');
     const stu = token('stu-1', 'student');

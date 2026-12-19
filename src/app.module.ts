@@ -27,6 +27,7 @@ import { SessionService } from './session/session.service';
 import { StreakModule } from './session/streak.module';
 import { ProjectFundingModule } from './project-funding/project-funding.module';
 import { CapstoneConductModule } from './capstone-conduct/capstone-conduct.module';
+import { CharterAcceptanceModule } from './capstone-conduct/charter-acceptance/charter-acceptance.module';
 import { ProjectMilestonesModule } from './project-milestones/project-milestones.module';
 
 // Auth modules
@@ -290,6 +291,7 @@ import { DiscoveryProtectionModule } from './discovery-protection/discovery-prot
     ProjectFundingModule,
     ProjectMilestonesModule,
     CapstoneConductModule,
+    CharterAcceptanceModule,
     MentorshipOperationsModule,
     ProjectWorkspaceModule,
     WorkBreakdownModule,
