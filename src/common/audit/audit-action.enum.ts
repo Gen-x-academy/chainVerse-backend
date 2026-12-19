@@ -37,6 +37,13 @@ export enum AuditAction {
   ORGANIZATION_INVITATION_ACCEPTED = 'organization_invitation.accepted',
   ORGANIZATION_INVITATION_REVOKED = 'organization_invitation.revoked',
 
+  // Career identity (src/career)
+  CAREER_PROFILE_CREATED = 'career_profile.created',
+  CAREER_PROFILE_UPDATED = 'career_profile.updated',
+  CAREER_PROFILE_STATUS_CHANGED = 'career_profile.status_changed',
+  CAREER_SKILL_CREATED = 'career_skill.created',
+  CAREER_SKILL_UPDATED = 'career_skill.updated',
+  CAREER_SKILL_DEPRECATED = 'career_skill.deprecated',
   // Career employer (src/career-employer)
   CAREER_EMPLOYER_PROFILE_CREATED = 'career_employer_profile.created',
   CAREER_EMPLOYER_PROFILE_UPDATED = 'career_employer_profile.updated',
