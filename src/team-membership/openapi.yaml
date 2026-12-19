@@ -1,0 +1,879 @@
+openapi: 3.0.3
+info:
+  title: ChainVerse Team Membership API
+  version: 1.0.0
+  description: |
+    Team membership management for the ChainVerse capstone and research-project workspace
+    (CAPSTONE-047, Teams track).
+
+    ## Capabilities
+    - Join, leave, removal, role change, substitution, and effective-dated membership changes.
+    - Ownership, funding, and review-history protection rules.
+    - Deny-by-default authorization with tenant scoping on every request.
+
+    ## Concurrency & idempotency
+    - All mutating endpoints accept an `Idempotency-Key` header. Replaying the same key with the
+      same payload returns the original response; replaying with a different payload returns
+      `409 idempotency_key_reuse`.
+    - Mutating endpoints accept an `If-Match` header carrying the membership `ETag`. A stale
+      `ETag` is rejected with `412 stale_membership_version`.
+    - Responses include an `ETag` header for the current membership version.
+
+    ## Authorization
+    - Every endpoint requires a bearer token (`Authorization: Bearer <token>`).
+    - Tenant boundaries are enforced from the token's tenant claim; cross-tenant access is
+      rejected with `403 tenant_scope_violation`.
+    - Sensitive fields (contact details, funding references, review notes) are minimized in
+      responses and never written to audit records or logs.
+
+    ## Errors
+    All errors use the `Error` schema with a stable machine-readable `code`.
+  contact:
+    name: ChainVerse Backend Team
+  license:
+    name: MIT
+
+servers:
+  - url: https://api.chainverse.example/v1
+    description: Production
+  - url: https://api.staging.chainverse.example/v1
+    description: Staging
+
+tags:
+  - name: TeamMembership
+    description: Team membership lifecycle operations
+  - name: TeamMembershipSubstitutions
+    description: Effective-dated substitution of team members
+
+security:
+  - bearerAuth: []
+
+paths:
+  /teams/{teamId}/memberships:
+    parameters:
+      - $ref: '#/components/parameters/TeamId'
+    get:
+      tags: [TeamMembership]
+      operationId: listTeamMemberships
+      summary: List team memberships
+      description: |
+        Returns memberships for a team within the caller's tenant. Requires `team:membership:read`.
+        Sensitive fields are omitted unless the caller holds `team:membership:read_sensitive`.
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/MembershipStatus'
+        - name: role
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/MembershipRole'
+        - name: effectiveAt
+          in: query
+          required: false
+          description: Return memberships effective at this instant (ISO-8601).
+          schema:
+            type: string
+            format: date-time
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+      responses:
+        '200':
+          description: A page of team memberships.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MembershipPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      tags: [TeamMembership]
+      operationId: createTeamMembership
+      summary: Add a member to a team
+      description: |
+        Creates a membership for a user in the team. Requires `team:membership:write`.
+        Duplicate active memberships for the same user and team are rejected with
+        `409 membership_already_exists`. Idempotent on `Idempotency-Key`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMembershipRequest'
+      responses:
+        '201':
+          description: Membership created.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Location:
+              description: Canonical URL of the created membership.
+              schema:
+                type: string
+                format: uri
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Membership'
+        '200':
+          description: Idempotent replay of a previously created membership.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Membership'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /teams/{teamId}/memberships/{membershipId}:
+    parameters:
+      - $ref: '#/components/parameters/TeamId'
+      - $ref: '#/components/parameters/MembershipId'
+    get:
+      tags: [TeamMembership]
+      operationId: getTeamMembership
+      summary: Get a team membership
+      description: Requires `team:membership:read`.
+      responses:
+        '200':
+          description: The membership.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Membership'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      tags: [TeamMembership]
+      operationId: updateTeamMembership
+      summary: Change membership role or effective dates
+      description: |
+        Updates the role and/or effective dates of a membership. Requires
+        `team:membership:write`. Ownership protection: the last active owner cannot be
+        demoted or removed (`409 last_owner_protected`). Funding protection: members with
+        active funding commitments cannot be removed without reassignment
+        (`409 funding_commitment_active`). Review-history protection: members with open
+        review assignments cannot be removed (`409 review_assignment_active`).
+        Requires `If-Match`; stale versions return `412 stale_membership_version`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMembershipRequest'
+      responses:
+        '200':
+          description: Membership updated.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Membership'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      tags: [TeamMembership]
+      operationId: removeTeamMembership
+      summary: Remove a member from a team
+      description: |
+        Removes a membership. Requires `team:membership:write`. Applies ownership, funding,
+        and review-history protections. Removal is soft-deleted and audited; audit records
+        contain identifiers and reason codes only, never private payloads.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+        - name: reasonCode
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/RemovalReasonCode'
+      responses:
+        '204':
+          description: Membership removed.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /teams/{teamId}/memberships/{membershipId}/leave:
+    parameters:
+      - $ref: '#/components/parameters/TeamId'
+      - $ref: '#/components/parameters/MembershipId'
+    post:
+      tags: [TeamMembership]
+      operationId: leaveTeam
+      summary: Leave a team
+      description: |
+        Self-service leave for the authenticated member. Requires `team:membership:leave`.
+        The last active owner cannot leave (`409 last_owner_protected`). Members with active
+        funding commitments or open review assignments must be substituted first
+        (`409 funding_commitment_active`, `409 review_assignment_active`).
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeaveRequest'
+      responses:
+        '200':
+          description: Membership marked as left.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Membership'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /teams/{teamId}/memberships/{membershipId}/role:
+    parameters:
+      - $ref: '#/components/parameters/TeamId'
+      - $ref: '#/components/parameters/MembershipId'
+    post:
+      tags: [TeamMembership]
+      operationId: changeMembershipRole
+      summary: Change a member's role
+      description: |
+        Changes the role of a membership with an effective date. Requires
+        `team:membership:write`. Demoting the last active owner is rejected with
+        `409 last_owner_protected`. Role changes are audited with actor, target, previous
+        role, new role, and effective date only.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeRoleRequest'
+      responses:
+        '200':
+          description: Role changed.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Membership'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /teams/{teamId}/memberships/{membershipId}/substitutions:
+    parameters:
+      - $ref: '#/components/parameters/TeamId'
+      - $ref: '#/components/parameters/MembershipId'
+    post:
+      tags: [TeamMembershipSubstitutions]
+      operationId: createMembershipSubstitution
+      summary: Substitute a member
+      description: |
+        Creates an effective-dated substitution where `substituteUserId` assumes the
+        responsibilities of the outgoing member for the specified window. Requires
+        `team:membership:write`. Overlapping substitutions for the same membership are
+        rejected with `409 substitution_overlap`. Funding commitments and review assignments
+        are transferred atomically; if transfer fails the substitution is rolled back.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSubstitutionRequest'
+      responses:
+        '201':
+          description: Substitution created.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Substitution'
+        '200':
+          description: Idempotent replay of a previously created substitution.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Substitution'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    get:
+      tags: [TeamMembershipSubstitutions]
+      operationId: listMembershipSubstitutions
+      summary: List substitutions for a membership
+      description: Requires `team:membership:read`.
+      responses:
+        '200':
+          description: Substitutions for the membership.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubstitutionPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /teams/{teamId}/memberships/{membershipId}/substitutions/{substitutionId}:
+    parameters:
+      - $ref: '#/components/parameters/TeamId'
+      - $ref: '#/components/parameters/MembershipId'
+      - name: substitutionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      tags: [TeamMembershipSubstitutions]
+      operationId: cancelMembershipSubstitution
+      summary: Cancel a substitution
+      description: |
+        Cancels a pending or future substitution. Requires `team:membership:write`.
+        Cancelling an already-completed substitution is rejected with
+        `409 substitution_already_completed`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204':
+          description: Substitution cancelled.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        JWT access token. Must include `sub`, `tenant_id`, and `scope` claims.
+        Tenant boundaries are derived from `tenant_id`.
+
+  parameters:
+    TeamId:
+      name: teamId
+      in: path
+      required: true
+      description: Team identifier.
+      schema:
+        type: string
+        format: uuid
+    MembershipId:
+      name: membershipId
+      in: path
+      required: true
+      description: Membership identifier.
+      schema:
+        type: string
+        format: uuid
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        Client-generated unique key (UUID recommended) used to make the request idempotent.
+        Replays with the same key and payload return the original response. Replays with the
+        same key and a different payload return `409 idempotency_key_reuse`.
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 128
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: |
+        ETag of the membership version the client last observed. Stale values are rejected
+        with `412 stale_membership_version`.
+      schema:
+        type: string
+
+  headers:
+    ETag:
+      description: Opaque version identifier for the returned membership or collection.
+      schema:
+        type: string
+
+  responses:
+    BadRequest:
+      description: Malformed request.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Missing or invalid credentials.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: |
+        Caller lacks the required scope, or the request crosses a tenant boundary
+        (`tenant_scope_violation`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Team or membership not found within the caller's tenant.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: |
+        The request conflicts with current state. Common codes:
+        `membership_already_exists`, `last_owner_protected`, `funding_commitment_active`,
+        `review_assignment_active`, `substitution_overlap`, `substitution_already_completed`,
+        `idempotency_key_reuse`, `invalid_state_transition`.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    PreconditionFailed:
+      description: |
+        The `If-Match` ETag is stale (`stale_membership_version`) or the membership changed
+        concurrently.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    UnprocessableEntity:
+      description: |
+        Semantically invalid input, such as an effective date in the past or an end date
+        before the start date (`invalid_effective_window`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    TooManyRequests:
+      description: Rate limit exceeded.
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying.
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    MembershipStatus:
+      type: string
+      enum:
+        - pending
+        - active
+        - suspended
+        - left
+        - removed
+        - expired
+
+    MembershipRole:
+      type: string
+      enum:
+        - owner
+        - maintainer
+        - contributor
+        - reviewer
+        - observer
+
+    RemovalReasonCode:
+      type: string
+      enum:
+        - voluntary
+        - inactive
+        - policy_violation
+        - project_closed
+        - other
+
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: Stable machine-readable error code.
+          example: last_owner_protected
+        message:
+          type: string
+          description: Human-readable, non-sensitive description.
+        requestId:
+          type: string
+          description: Correlation identifier for support and audit lookup.
+        details:
+          type: object
+          additionalProperties: true
+          description: |
+            Optional structured context. Must not contain private proposal, research,
+            identity, safety, or financial content.
+
+    Membership:
+      type: object
+      required:
+        - id
+        - teamId
+        - userId
+        - role
+        - status
+        - effectiveFrom
+        - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        teamId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        role:
+          $ref: '#/components/schemas/MembershipRole'
+        status:
+          $ref: '#/components/schemas/MembershipStatus'
+        effectiveFrom:
+          type: string
+          format: date-time
+        effectiveTo:
+          type: string
+          format: date-time
+          nullable: true
+        version:
+          type: integer
+          minimum: 1
+          description: Monotonic version used for optimistic concurrency.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        displayName:
+          type: string
+          description: Minimized display name; omitted unless caller holds read_sensitive.
+        fundingCommitmentCount:
+          type: integer
+          minimum: 0
+          description: Count only; funding details are never exposed here.
+        openReviewAssignmentCount:
+          type: integer
+          minimum: 0
+
+    MembershipPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Membership'
+        nextCursor:
+          type: string
+          nullable: true
+
+    CreateMembershipRequest:
+      type: object
+      required: [userId, role, effectiveFrom]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        role:
+          $ref: '#/components/schemas/MembershipRole'
+        effectiveFrom:
+          type: string
+          format: date-time
+          description: Must not be earlier than the current instant.
+        effectiveTo:
+          type: string
+          format: date-time
+          nullable: true
+          description: Optional end of the membership window; must be after effectiveFrom.
+
+    UpdateMembershipRequest:
+      type: object
+      minProperties: 1
+      properties:
+        role:
+          $ref: '#/components/schemas/MembershipRole'
+        effectiveFrom:
+          type: string
+          format: date-time
+        effectiveTo:
+          type: string
+          format: date-time
+          nullable: true
+        status:
+          $ref: '#/components/schemas/MembershipStatus'
+
+    LeaveRequest:
+      type: object
+      properties:
+        effectiveAt:
+          type: string
+          format: date-time
+          description: When the leave takes effect; defaults to now.
+        reasonCode:
+          $ref: '#/components/schemas/RemovalReasonCode'
+
+    ChangeRoleRequest:
+      type: object
+      required: [role, effectiveFrom]
+      properties:
+        role:
+          $ref: '#/components/schemas/MembershipRole'
+        effectiveFrom:
+          type: string
+          format: date-time
+        reasonCode:
+          type: string
+          maxLength: 64
+          description: Optional non-sensitive reason code for audit.
+
+    CreateSubstitutionRequest:
+      type: object
+      required: [substituteUserId, effectiveFrom, effectiveTo]
+      properties:
+        substituteUserId:
+          type: string
+          format: uuid
+        effectiveFrom:
+          type: string
+          format: date-time
+        effectiveTo:
+          type: string
+          format: date-time
+        transferFundingCommitments:
+          type: boolean
+          default: true
+        transferReviewAssignments:
+          type: boolean
+          default: true
+
+    Substitution:
+      type: object
+      required:
+        - id
+        - membershipId
+        - substituteUserId
+        - status
+        - effectiveFrom
+        - effectiveTo
+        - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        membershipId:
+          type: string
+          format: uuid
+        substituteUserId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [pending, active, completed, cancelled]
+        effectiveFrom:
+          type: string
+          format: date-time
+        effectiveTo:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          minimum: 1
+        createdAt:
+          type: string
+          format: date-time
+
+    SubstitutionPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Substitution'
+        nextCursor:
+          type: string
+          nullable: true
+
+    AuditEvent:
+      type: object
+      description: |
+        Audit record shape emitted for membership changes. Contains identifiers and reason
+        codes only; never private proposal, research, identity, safety, or financial payloads.
+      required: [eventType, actorId, tenantId, targetId, occurredAt]
+      properties:
+        eventType:
+          type: string
+          enum:
+            - membership.created
+            - membership.role_changed
+            - membership.left
+            - membership.removed
+            - membership.substitution_created
+            - membership.substitution_cancelled
+        actorId:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+        targetId:
+          type: string
+          format: uuid
+        reasonCode:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
+        requestId:
+          type: string
+</｜｜DSML｜｜ parameter>
+</｜｜DSML｜｜ invoke>
+</｜｜DSML｜｜ calls>
