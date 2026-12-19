@@ -37,6 +37,36 @@ export enum AuditAction {
   ORGANIZATION_INVITATION_ACCEPTED = 'organization_invitation.accepted',
   ORGANIZATION_INVITATION_REVOKED = 'organization_invitation.revoked',
 
+  // Career identity (src/career)
+  CAREER_PROFILE_CREATED = 'career_profile.created',
+  CAREER_PROFILE_UPDATED = 'career_profile.updated',
+  CAREER_PROFILE_STATUS_CHANGED = 'career_profile.status_changed',
+  CAREER_SKILL_CREATED = 'career_skill.created',
+  CAREER_SKILL_UPDATED = 'career_skill.updated',
+  CAREER_SKILL_DEPRECATED = 'career_skill.deprecated',
+  // Career employer (src/career-employer)
+  CAREER_EMPLOYER_PROFILE_CREATED = 'career_employer_profile.created',
+  CAREER_EMPLOYER_PROFILE_UPDATED = 'career_employer_profile.updated',
+  CAREER_EMPLOYER_PROFILE_STATUS_CHANGED = 'career_employer_profile.status_changed',
+  CAREER_EMPLOYER_POLICY_UPSERTED = 'career_employer_policy.upserted',
+  CAREER_EMPLOYER_BADGE_UPDATED = 'career_employer_badge.updated',
+  CAREER_EMPLOYER_SUSPENSION_APPLIED = 'career_employer_suspension.applied',
+  CAREER_EMPLOYER_SUSPENSION_LIFTED = 'career_employer_suspension.lifted',
+  // Career verification/visibility/readiness (src/career-verification)
+  CAREER_EMPLOYER_VERIFICATION_SUBMITTED = 'career_employer_verification.submitted',
+  CAREER_EMPLOYER_VERIFICATION_REVIEWED = 'career_employer_verification.reviewed',
+  CAREER_CANDIDATE_VERIFICATION_SUBMITTED = 'career_candidate_verification.submitted',
+  CAREER_CANDIDATE_VERIFICATION_REVIEWED = 'career_candidate_verification.reviewed',
+  CAREER_VISIBILITY_UPDATED = 'career_visibility.updated',
+  CAREER_READINESS_COMPUTED = 'career_readiness.computed',
+  // Career workspace (src/career-workspace)
+  CAREER_ROLE_SWITCHED = 'career_role_context.switched',
+  CAREER_PROFILE_EXPORTED = 'career_profile_export.created',
+  CAREER_WORKSPACE_ONBOARDING_UPDATED = 'career_workspace_onboarding.updated',
+  CAREER_EMPLOYER_TEAM_INVITED = 'career_employer_team.invited',
+  CAREER_EMPLOYER_TEAM_ACCEPTED = 'career_employer_team.accepted',
+  CAREER_EMPLOYER_TEAM_REVOKED = 'career_employer_team.revoked',
+
   // Mentorship delivery and scoped staffing (src/mentorship)
   MENTORSHIP_PROGRAM_CREATED = 'mentorship_program.created',
   MENTORSHIP_PROGRAM_UPDATED = 'mentorship_program.updated',

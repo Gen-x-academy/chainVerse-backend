@@ -138,6 +138,10 @@ import { CapstoneProposalsModule } from './capstone-proposals/capstone-proposals
 import { DiscoveryProtectionModule } from './discovery-protection/discovery-protection.module';
 // Team membership changes (CAPSTONE-047)
 import { TeamMembershipModule } from './team-membership/team-membership.module';
+import { CareerModule } from './career/career.module';
+import { CareerEmployerModule } from './career-employer/career-employer.module';
+import { CareerVerificationModule } from './career-verification/career-verification.module';
+import { CareerWorkspaceModule } from './career-workspace/career-workspace.module';
 
 @Module({
   imports: [
@@ -299,6 +303,10 @@ import { TeamMembershipModule } from './team-membership/team-membership.module';
     CapstoneProposalsModule,
     DiscoveryProtectionModule,
     TeamMembershipModule,
+    CareerModule,
+    CareerEmployerModule,
+    CareerVerificationModule,
+    CareerWorkspaceModule,
   ],
   controllers: [AppController],
   providers: [
