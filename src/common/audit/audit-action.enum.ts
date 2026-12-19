@@ -37,6 +37,14 @@ export enum AuditAction {
   ORGANIZATION_INVITATION_ACCEPTED = 'organization_invitation.accepted',
   ORGANIZATION_INVITATION_REVOKED = 'organization_invitation.revoked',
 
+  // Career workspace (src/career-workspace)
+  CAREER_ROLE_SWITCHED = 'career_role_context.switched',
+  CAREER_PROFILE_EXPORTED = 'career_profile_export.created',
+  CAREER_WORKSPACE_ONBOARDING_UPDATED = 'career_workspace_onboarding.updated',
+  CAREER_EMPLOYER_TEAM_INVITED = 'career_employer_team.invited',
+  CAREER_EMPLOYER_TEAM_ACCEPTED = 'career_employer_team.accepted',
+  CAREER_EMPLOYER_TEAM_REVOKED = 'career_employer_team.revoked',
+
   // Mentorship delivery and scoped staffing (src/mentorship)
   MENTORSHIP_PROGRAM_CREATED = 'mentorship_program.created',
   MENTORSHIP_PROGRAM_UPDATED = 'mentorship_program.updated',
