@@ -130,6 +130,12 @@ import { ReviewOutcomesModule } from './review-outcomes/review-outcomes.module';
 import { ProjectWorkspaceModule } from './project-workspace/project-workspace.module';
 // Work Breakdown Structures (CAPSTONE-058)
 import { WorkBreakdownModule } from './work-breakdown/work-breakdown.module';
+// Proposal questions (CAPSTONE-035), evidence (CAPSTONE-036), eligibility (CAPSTONE-037)
+import { ProposalQuestionsModule } from './proposal-questions/proposal-questions.module';
+import { ProposalEvidenceModule } from './proposal-evidence/proposal-evidence.module';
+import { ProposalEligibilityModule } from './proposal-eligibility/proposal-eligibility.module';
+// Team conflicts of interest (CAPSTONE-045)
+import { TeamConflictsModule } from './team-conflicts/team-conflicts.module';
 
 @Module({
   imports: [
@@ -287,6 +293,10 @@ import { WorkBreakdownModule } from './work-breakdown/work-breakdown.module';
     MentorshipOperationsModule,
     ProjectWorkspaceModule,
     WorkBreakdownModule,
+    ProposalQuestionsModule,
+    ProposalEvidenceModule,
+    ProposalEligibilityModule,
+    TeamConflictsModule,
   ],
   controllers: [AppController],
   providers: [

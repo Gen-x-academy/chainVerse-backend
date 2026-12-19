@@ -109,6 +109,29 @@ export const DomainEvents = {
 
   /** Fired after a library item is returned and a receipt is created. */
   LIBRARY_RETURN_RECEIPT_CREATED: 'library.return.receipt_created',
+
+  /** Fired after a proposal question version is published (CAPSTONE-035). */
+  PROPOSAL_QUESTIONS_VERSION_PUBLISHED: 'proposal.questions.version-published',
+
+  /** Fired after a proposal evidence attachment is registered (CAPSTONE-036). */
+  PROPOSAL_EVIDENCE_ATTACHED: 'proposal.evidence.attached',
+
+  /** Fired when a proposal evidence attachment's malware-scan state changes (CAPSTONE-036). */
+  PROPOSAL_EVIDENCE_SCAN_STATE_CHANGED: 'proposal.evidence.scan-state-changed',
+
+  /** Fired when a proposal evidence attachment is marked deleted or purged (CAPSTONE-036). */
+  PROPOSAL_EVIDENCE_DELETION_STATE_CHANGED:
+    'proposal.evidence.deletion-state-changed',
+
+  /** Fired after a proposal eligibility preflight evaluation completes (CAPSTONE-037). */
+  PROPOSAL_ELIGIBILITY_PREFLIGHT_EVALUATED:
+    'proposal.eligibility.preflight-evaluated',
+
+  /** Fired when a team conflict of interest is detected (CAPSTONE-045). */
+  TEAM_CONFLICT_DETECTED: 'team.conflict.detected',
+
+  /** Fired when team activation is blocked by an unresolved conflict (CAPSTONE-045). */
+  TEAM_ACTIVATION_BLOCKED: 'team.activation.blocked',
 } as const;
 
 export type DomainEventName = (typeof DomainEvents)[keyof typeof DomainEvents];
