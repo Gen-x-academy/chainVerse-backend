@@ -339,7 +339,15 @@ export class InMemoryModel {
         case '$push':
           for (const [k, v] of Object.entries(body as Doc)) {
             const arr = (getPath(doc, k) as unknown[]) ?? [];
-            setPath(doc, k, [...arr, clone(v)]);
+            const spec = v as
+              | { $each?: unknown[]; $slice?: number }
+              | undefined;
+            const each = spec?.$each;
+            let next = each ? [...arr, ...clone(each)] : [...arr, clone(v)];
+            const slice = spec?.$slice;
+            if (each && typeof slice === 'number')
+              next = slice < 0 ? next.slice(slice) : next.slice(0, slice);
+            setPath(doc, k, next);
           }
           break;
         default:

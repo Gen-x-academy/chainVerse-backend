@@ -119,6 +119,7 @@ import { MentorshipBlockingModule } from './mentorship/blocking/blocking.module'
 import { MentorshipReconciliationModule } from './mentorship/reconciliation/mentorship-reconciliation.module';
 import { MentorshipSafetyCenterModule } from './mentorship/safety-center/safety-center.module';
 import { MentorshipMessagingModule } from './mentorship/messaging/mentorship-messaging.module';
+import { NotificationPreferencesModule } from './mentorship/notification-preferences/notification-preferences.module';
 import { MentorshipRefundModule } from './mentorship/refunds/mentorship-refund.module';
 import { ProjectPlanningModule } from './project-planning/project-planning.module';
 
@@ -252,6 +253,7 @@ import { CareerWorkspaceModule } from './career-workspace/career-workspace.modul
     MentorshipRefundModule,
     MentorshipSafetyCenterModule,
     MentorshipMessagingModule,
+    NotificationPreferencesModule,
     MentorshipReconciliationModule,
     EventsModule,
     LibraryCirculationModule,
