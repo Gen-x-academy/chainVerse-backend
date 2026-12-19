@@ -132,6 +132,12 @@ import { ProjectWorkspaceModule } from './project-workspace/project-workspace.mo
 import { WorkBreakdownModule } from './work-breakdown/work-breakdown.module';
 // Project teams (CAPSTONE-041/042/043/044)
 import { ProjectTeamsModule } from './project-teams/project-teams.module';
+// Research theme subscriptions (CAPSTONE-031)
+import { ResearchThemeSubscriptionsModule } from './research-theme-subscriptions/research-theme-subscriptions.module';
+// Capstone proposal drafts and autosave revisions (CAPSTONE-033/034)
+import { CapstoneProposalsModule } from './capstone-proposals/capstone-proposals.module';
+// Public discovery protection (CAPSTONE-032)
+import { DiscoveryProtectionModule } from './discovery-protection/discovery-protection.module';
 
 @Module({
   imports: [
@@ -290,6 +296,9 @@ import { ProjectTeamsModule } from './project-teams/project-teams.module';
     ProjectWorkspaceModule,
     WorkBreakdownModule,
     ProjectTeamsModule,
+    ResearchThemeSubscriptionsModule,
+    CapstoneProposalsModule,
+    DiscoveryProtectionModule,
   ],
   controllers: [AppController],
   providers: [
