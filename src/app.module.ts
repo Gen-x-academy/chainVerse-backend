@@ -130,6 +130,8 @@ import { ReviewOutcomesModule } from './review-outcomes/review-outcomes.module';
 import { ProjectWorkspaceModule } from './project-workspace/project-workspace.module';
 // Work Breakdown Structures (CAPSTONE-058)
 import { WorkBreakdownModule } from './work-breakdown/work-breakdown.module';
+// Project teams (CAPSTONE-041/042/043/044)
+import { ProjectTeamsModule } from './project-teams/project-teams.module';
 
 @Module({
   imports: [
@@ -287,6 +289,7 @@ import { WorkBreakdownModule } from './work-breakdown/work-breakdown.module';
     MentorshipOperationsModule,
     ProjectWorkspaceModule,
     WorkBreakdownModule,
+    ProjectTeamsModule,
   ],
   controllers: [AppController],
   providers: [

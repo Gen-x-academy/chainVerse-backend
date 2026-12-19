@@ -109,6 +109,39 @@ export const DomainEvents = {
 
   /** Fired after a library item is returned and a receipt is created. */
   LIBRARY_RETURN_RECEIPT_CREATED: 'library.return.receipt_created',
+
+  /** Fired when a project team formation request is created (CAPSTONE-041). */
+  CAPSTONE_TEAM_FORMATION_REQUEST_CREATED:
+    'capstone.team-formation-request.created',
+
+  /** Fired when a project team formation request expires (CAPSTONE-041). */
+  CAPSTONE_TEAM_FORMATION_REQUEST_EXPIRED:
+    'capstone.team-formation-request.expired',
+
+  /** Fired when a participant is invited to a project team (CAPSTONE-042). */
+  CAPSTONE_TEAM_INVITATION_SENT: 'capstone.team-invitation.sent',
+
+  /** Fired when a project team invitation is accepted (CAPSTONE-042). */
+  CAPSTONE_TEAM_INVITATION_ACCEPTED: 'capstone.team-invitation.accepted',
+
+  /** Fired when a project team invitation expires (CAPSTONE-042). */
+  CAPSTONE_TEAM_INVITATION_EXPIRED: 'capstone.team-invitation.expired',
+
+  /** Fired when a project team invitation is revoked (CAPSTONE-042). */
+  CAPSTONE_TEAM_INVITATION_REVOKED: 'capstone.team-invitation.revoked',
+
+  /** Fired when a member or supervisor acceptance decision is recorded (CAPSTONE-043). */
+  CAPSTONE_TEAM_ACCEPTANCE_DECISION_RECORDED:
+    'capstone.team-acceptance-decision.recorded',
+
+  /** Fired once all required approvals activate a project team (CAPSTONE-043). */
+  CAPSTONE_TEAM_ACTIVATED: 'capstone.team.activated',
+
+  /** Fired when a project role definition is created (CAPSTONE-044). */
+  CAPSTONE_PROJECT_ROLE_CREATED: 'capstone.project-role.created',
+
+  /** Fired when a project role definition is updated (CAPSTONE-044). */
+  CAPSTONE_PROJECT_ROLE_UPDATED: 'capstone.project-role.updated',
 } as const;
 
 export type DomainEventName = (typeof DomainEvents)[keyof typeof DomainEvents];
