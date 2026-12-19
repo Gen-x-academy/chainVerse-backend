@@ -45,6 +45,20 @@ export enum AuditAction {
   CAREER_EMPLOYER_BADGE_UPDATED = 'career_employer_badge.updated',
   CAREER_EMPLOYER_SUSPENSION_APPLIED = 'career_employer_suspension.applied',
   CAREER_EMPLOYER_SUSPENSION_LIFTED = 'career_employer_suspension.lifted',
+  // Career verification/visibility/readiness (src/career-verification)
+  CAREER_EMPLOYER_VERIFICATION_SUBMITTED = 'career_employer_verification.submitted',
+  CAREER_EMPLOYER_VERIFICATION_REVIEWED = 'career_employer_verification.reviewed',
+  CAREER_CANDIDATE_VERIFICATION_SUBMITTED = 'career_candidate_verification.submitted',
+  CAREER_CANDIDATE_VERIFICATION_REVIEWED = 'career_candidate_verification.reviewed',
+  CAREER_VISIBILITY_UPDATED = 'career_visibility.updated',
+  CAREER_READINESS_COMPUTED = 'career_readiness.computed',
+  // Career workspace (src/career-workspace)
+  CAREER_ROLE_SWITCHED = 'career_role_context.switched',
+  CAREER_PROFILE_EXPORTED = 'career_profile_export.created',
+  CAREER_WORKSPACE_ONBOARDING_UPDATED = 'career_workspace_onboarding.updated',
+  CAREER_EMPLOYER_TEAM_INVITED = 'career_employer_team.invited',
+  CAREER_EMPLOYER_TEAM_ACCEPTED = 'career_employer_team.accepted',
+  CAREER_EMPLOYER_TEAM_REVOKED = 'career_employer_team.revoked',
 
   // Mentorship delivery and scoped staffing (src/mentorship)
   MENTORSHIP_PROGRAM_CREATED = 'mentorship_program.created',

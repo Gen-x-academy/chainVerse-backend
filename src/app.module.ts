@@ -137,6 +137,8 @@ import { CapstoneProposalsModule } from './capstone-proposals/capstone-proposals
 // Public discovery protection (CAPSTONE-032)
 import { DiscoveryProtectionModule } from './discovery-protection/discovery-protection.module';
 import { CareerEmployerModule } from './career-employer/career-employer.module';
+import { CareerVerificationModule } from './career-verification/career-verification.module';
+import { CareerWorkspaceModule } from './career-workspace/career-workspace.module';
 
 @Module({
   imports: [
@@ -298,6 +300,8 @@ import { CareerEmployerModule } from './career-employer/career-employer.module';
     CapstoneProposalsModule,
     DiscoveryProtectionModule,
     CareerEmployerModule,
+    CareerVerificationModule,
+    CareerWorkspaceModule,
   ],
   controllers: [AppController],
   providers: [
