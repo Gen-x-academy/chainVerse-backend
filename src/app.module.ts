@@ -136,6 +136,7 @@ import { ResearchThemeSubscriptionsModule } from './research-theme-subscriptions
 import { CapstoneProposalsModule } from './capstone-proposals/capstone-proposals.module';
 // Public discovery protection (CAPSTONE-032)
 import { DiscoveryProtectionModule } from './discovery-protection/discovery-protection.module';
+import { CareerVerificationModule } from './career-verification/career-verification.module';
 
 @Module({
   imports: [
@@ -296,6 +297,7 @@ import { DiscoveryProtectionModule } from './discovery-protection/discovery-prot
     ResearchThemeSubscriptionsModule,
     CapstoneProposalsModule,
     DiscoveryProtectionModule,
+    CareerVerificationModule,
   ],
   controllers: [AppController],
   providers: [
