@@ -437,10 +437,12 @@ export class InMemoryModel {
       new?: boolean;
       returnDocument?: 'before' | 'after';
       upsert?: boolean;
+      sort?: Record<string, 1 | -1>;
     } = {},
   ) {
     return new InMemoryQuery<Doc | null>((q) => {
       const returnAfter = opts.new === true || opts.returnDocument === 'after';
+      if (opts.sort) q.sort(opts.sort);
       const found = this.find1(filter, q);
       if (found) {
         const before = clone(found);

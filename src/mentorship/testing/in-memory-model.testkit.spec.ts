@@ -58,6 +58,13 @@ describe('InMemoryModel testkit', () => {
     expect(after?.n).toBe(3);
   });
 
+  it('findOneAndUpdate honours the sort option when choosing which document to claim', async () => {
+    const m = new InMemoryModel();
+    await m.create([{ k: 'late', due: 3 }, { k: 'early', due: 1 }, { k: 'mid', due: 2 }]);
+    const claimed = await m.findOneAndUpdate({}, { $set: { taken: true } }, { new: true, sort: { due: 1 } });
+    expect(claimed?.k).toBe('early');
+  });
+
   it('raises E11000 for unique and honours partial unique indexes', async () => {
     const m = new InMemoryModel({
       unique: [
