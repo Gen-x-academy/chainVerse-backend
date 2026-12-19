@@ -15,10 +15,12 @@ import {
   ExportStatus,
   ExportedGovernanceEntry,
   GOVERNANCE_ADMIN_ROLES,
+  GOVERNANCE_CHARTER_SOURCE,
   GOVERNANCE_FINANCE_SOURCE,
   GOVERNANCE_MILESTONE_SOURCE,
   GOVERNANCE_WRITE_ROLES,
   GovernanceActor,
+  GovernanceCharterSummary,
   GovernanceExportContent,
   GovernanceExportDownload,
   GovernanceExportRecord,
@@ -33,6 +35,7 @@ import {
   SectionResult,
 } from './project-governance-export.types';
 import type {
+  GovernanceCharterSource,
   GovernanceFinanceSource,
   GovernanceMilestoneSource,
 } from './project-governance-export.types';
@@ -63,6 +66,9 @@ export class ProjectGovernanceExportService {
     @Optional()
     @Inject(GOVERNANCE_FINANCE_SOURCE)
     private readonly financeSource?: GovernanceFinanceSource,
+    @Optional()
+    @Inject(GOVERNANCE_CHARTER_SOURCE)
+    private readonly charterSource?: GovernanceCharterSource,
   ) {}
 
   // ── Projects ──────────────────────────────────────────────────────────────
@@ -190,6 +196,11 @@ export class ProjectGovernanceExportService {
           projectId,
           actor,
         );
+        const charter = await this.charterSection(
+          tenantId,
+          projectId,
+          actor,
+        );
         const generatedAt = new Date(now).toISOString();
         const content: GovernanceExportContent = {
           projectId,
@@ -198,6 +209,7 @@ export class ProjectGovernanceExportService {
           membership: this.membership(project, actor),
           milestones,
           financials,
+          charter,
         };
         const record: GovernanceExportRecord = {
           id: this.repository.newId(),
@@ -205,7 +217,10 @@ export class ProjectGovernanceExportService {
           projectId,
           requesterId: actor.actorId,
           status: ExportStatus.READY,
-          partial: !milestones.available || !financials.available,
+          partial:
+            !milestones.available ||
+            !financials.available ||
+            !charter.available,
           contentDigest: hash(stableStringify(content)),
           content,
           createdAt: generatedAt,
@@ -356,6 +371,25 @@ export class ProjectGovernanceExportService {
       byRole,
       yourRole: project.members[viewer.actorId] ?? null,
     };
+  }
+
+  /**
+   * Charter summaries are reduced to non-sensitive metadata before they leave
+   * the service: private narrative, funding, IP and data fields are redacted.
+   */
+  private async charterSection(
+    tenantId: string,
+    projectId: string,
+    actor: GovernanceActor,
+  ): Promise<SectionResult<GovernanceCharterSummary>> {
+    const result = await this.fromSource(
+      this.charterSource,
+      tenantId,
+      projectId,
+      actor,
+    );
+    if (!result.available) return result;
+    return { available: true, data: redactCharter(result.data) };
   }
 
   private async fromSource<T>(
@@ -599,4 +633,35 @@ function resourceIdOf(value: unknown): string {
     return String(value.id);
   }
   return '';
+}
+
+/** Whitelist-only projection: unknown or sensitive charter fields never survive. */
+function redactCharter(
+  input: GovernanceCharterSummary | undefined | null,
+): GovernanceCharterSummary {
+  const source = (input ?? {}) as Record<string, unknown>;
+  const str = (key: string): string | null => {
+    const value = source[key];
+    return typeof value === 'string' && value.trim() ? value.trim() : null;
+  };
+  const terms = Array.isArray(source.acceptedTermVersions)
+    ? (source.acceptedTermVersions as unknown[])
+        .filter((v): v is string => typeof v === 'string' && !!v.trim())
+        .map((v) => v.trim())
+    : [];
+  return {
+    charterId: str('charterId'),
+    version: typeof source.version === 'number' ? source.version : null,
+    status: str('status'),
+    title: str('title'),
+    scopeSummary: str('scopeSummary'),
+    outcomesSummary: str('outcomesSummary'),
+    governanceSummary: str('governanceSummary'),
+    communicationSummary: str('communicationSummary'),
+    timelineSummary: str('timelineSummary'),
+    conductSummary: str('conductSummary'),
+    publicationSummary: str('publicationSummary'),
+    acceptedTermVersions: terms,
+    updatedAt: str('updatedAt'),
+  };
 }
