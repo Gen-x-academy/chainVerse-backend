@@ -17,6 +17,7 @@ import {
   CreateQueueDto,
   CreateRevisionCycleDto,
   CreateRubricDto,
+  MembershipChangeImpactDto,
   ProposalViewDto,
   QueueViewDto,
   ReviewerProposalViewDto,
@@ -422,6 +423,62 @@ export class ProposalReviewService {
       .auditFor(context.tenantId)
       .map((entry) => ({ ...entry }));
   }
+
+  /**
+   * Verifies whether a user still holds active reviewer assignments or owns
+   * proposals within the tenant before a team membership removal or role
+   * change is applied. Review history is preserved; callers must block the
+   * membership change when `canRemove` is false to avoid orphaned assignments.
+   */
+  async checkMembershipChangeImpact(
+    actor: ReviewActor,
+    userId: string,
+  ): Promise<MembershipChangeImpactDto> {
+    const context = this.actor(actor);
+    this.authorize(context, ADMIN_ROLES);
+    const target = String(userId ?? '').trim();
+    if (!target) {
+      throw new ValidationDomainException(
+        'User identifier is required',
+        ErrorCode.VAL_INVALID_INPUT,
+        { fields: ['userId'] },
+      );
+    }
+    const store = this.store(context);
+    const ownedProposalIds = [...store.proposals.values()]
+      .filter(
+        (proposal) =>
+          proposal.tenantId === context.tenantId &&
+          proposal.ownerActorId === target,
+      )
+      .map((proposal) => proposal.id);
+    const activeAssignmentKeys = [...store.assignments.values()]
+      .filter(
+        (assignment) =>
+          assignment.tenantId === context.tenantId &&
+          assignment.reviewerId === target,
+      )
+      .map((assignment) => assignment.key);
+    const reviewIds = [...store.reviews.values()]
+      .filter(
+        (review) =>
+          review.tenantId === context.tenantId &&
+          review.reviewerId === target,
+      )
+      .map((review) => review.id);
+    const reasons: string[] = [];
+    if (ownedProposalIds.length > 0) reasons.push('proposal_ownership');
+    if (activeAssignmentKeys.length > 0) reasons.push('active_reviewer_assignments');
+    return {
+      userId: target,
+      ownedProposalIds,
+      activeAssignmentKeys,
+      reviewIds,
+      canRemove: reasons.length === 0,
+      blockingReasons: reasons,
+    };
+  }
+=======
 
   private actor(value: ReviewActor): ReviewActor {
     const tenantId = String(value?.tenantId ?? '').trim();

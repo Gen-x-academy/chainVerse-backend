@@ -96,3 +96,35 @@ export const queueLength = new client.Gauge({
   labelNames: ['queue_name', 'state'],
   registers: [register],
 });
+
+// Team membership metrics (CAPSTONE-047)
+// Labels are intentionally limited to non-sensitive dimensions (action, outcome,
+// role, reason) so no private payloads or identifiers are exported.
+export const teamMembershipMutationsTotal = new client.Counter({
+  name: 'alian_structure_team_membership_mutations_total',
+  help: 'Total number of team membership mutations by action and outcome',
+  labelNames: ['action', 'outcome'],
+  registers: [register],
+});
+
+export const teamMembershipActiveMembers = new client.Gauge({
+  name: 'alian_structure_team_membership_active_members',
+  help: 'Number of currently active team members by role',
+  labelNames: ['role'],
+  registers: [register],
+});
+
+export const teamMembershipReconciliationDuration = new client.Histogram({
+  name: 'alian_structure_team_membership_reconciliation_duration_seconds',
+  help: 'Duration of team membership reconciliation runs in seconds',
+  labelNames: ['outcome'],
+  buckets: [0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30],
+  registers: [register],
+});
+
+export const teamMembershipFailuresTotal = new client.Counter({
+  name: 'alian_structure_team_membership_failures_total',
+  help: 'Total number of team membership operation failures by action and reason',
+  labelNames: ['action', 'reason'],
+  registers: [register],
+});

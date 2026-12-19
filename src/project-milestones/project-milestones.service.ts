@@ -20,6 +20,7 @@ import {
 import {
   ALLOWED_MILESTONE_TRANSITIONS,
   MilestoneAuditEntry,
+  MilestoneMembershipChange,
   MilestoneProjectRole,
   MilestoneProjectStub,
   MilestoneRecord,
@@ -90,6 +91,115 @@ export class ProjectMilestonesService {
       }
     }
     this.repository.upsertProject(stub);
+  }
+
+  /**
+   * Membership-aware project stub update used by the Teams module when team
+   * membership changes (join, leave, removal, role change, substitution).
+   *
+   * - Only the project owner, a planner, or a platform admin may apply changes.
+   * - Ownership protection: the last OWNER cannot be removed or demoted.
+   * - Effective dates are validated; future-dated changes are rejected here
+   *   because milestone authorization always evaluates the current membership.
+   * - Review history protection: a reviewer with pending (non-terminal)
+   *   milestone responsibilities cannot be removed or demoted without first
+   *   reassigning those milestones.
+   */
+  applyMembershipChange(
+    actorInput: MilestonesActor | undefined,
+    tenantId: string,
+    projectId: string,
+    change: MilestoneMembershipChange,
+  ): MilestoneProjectStub {
+    const actor = this.assertActor(actorInput, tenantId);
+    const project = this.getProject(actor, tenantId, projectId, MANAGE_ROLES);
+
+    if (!change?.userId?.trim()) {
+      throw new ValidationDomainException('userId is required');
+    }
+    const userId = change.userId.trim();
+    const effectiveAt = change.effectiveAt
+      ? this.parseDate(change.effectiveAt, 'effectiveAt')
+      : Date.now();
+    if (effectiveAt > Date.now()) {
+      throw new ValidationDomainException(
+        'effectiveAt must not be in the future for immediate membership changes',
+        ErrorCode.VAL_MILESTONE_DATE_INVALID,
+      );
+    }
+
+    const currentRole = project.members[userId] as
+      | MilestoneProjectRole
+      | undefined;
+    const nextRole = change.role ?? null;
+
+    if (nextRole !== null && !Object.values(MilestoneProjectRole).includes(nextRole)) {
+      throw new ValidationDomainException(
+        'role must be a valid project role',
+      );
+    }
+
+    const isRemoval = nextRole === null;
+    const isRoleChange = !isRemoval && currentRole !== nextRole;
+
+    if (isRemoval || isRoleChange) {
+      if (currentRole === MilestoneProjectRole.OWNER) {
+        const remainingOwners = Object.entries(project.members).filter(
+          ([id, role]) =>
+            id !== userId && role === MilestoneProjectRole.OWNER,
+        );
+        if (remainingOwners.length === 0) {
+          throw new BusinessRuleException(
+            'Cannot remove or demote the last project owner',
+            ErrorCode.BIZ_MILESTONE_INVALID_TRANSITION,
+          );
+        }
+      }
+      if (this.hasAssignedMilestoneResponsibilities(tenantId, projectId, userId)) {
+        throw new BusinessRuleException(
+          'User has assigned milestone responsibilities; reassign milestones before changing membership',
+          ErrorCode.BIZ_MILESTONE_INVALID_TRANSITION,
+          { userId },
+        );
+      }
+    }
+
+    const members: Record<string, MilestoneProjectRole> = {
+      ...project.members,
+    };
+    if (isRemoval) {
+      delete members[userId];
+    } else {
+      members[userId] = nextRole as MilestoneProjectRole;
+    }
+
+    const updated: MilestoneProjectStub = { ...project, members };
+    this.repository.upsertProject(updated);
+    return updated;
+  }
+
+  /**
+   * Returns true when the user is referenced by any non-terminal milestone in
+   * the project as the designated reviewer or as the creator of an in-flight
+   * milestone. Used to protect review history before membership changes.
+   */
+  hasAssignedMilestoneResponsibilities(
+    tenantId: string,
+    projectId: string,
+    userId: string,
+  ): boolean {
+    if (!tenantId?.trim() || !projectId?.trim() || !userId?.trim()) {
+      return false;
+    }
+    const milestones = this.repository.milestonesForProject(
+      tenantId,
+      projectId,
+    );
+    return milestones.some(
+      (m) =>
+        !TERMINAL_MILESTONE_STATUSES.includes(m.status) &&
+        (m.reviewerId === userId || m.createdBy === userId),
+    );
   }
 
   // ── Mutations ─────────────────────────────────────────────────────────────
