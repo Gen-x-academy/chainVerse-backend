@@ -110,6 +110,36 @@ export const DomainEvents = {
   /** Fired after a library item is returned and a receipt is created. */
   LIBRARY_RETURN_RECEIPT_CREATED: 'library.return.receipt_created',
 
+  /** Fired when a team rematch request is submitted (CAPSTONE-048). */
+  TEAM_REMATCH_REQUESTED: 'team.rematch.requested',
+
+  /** Fired when a coordinator records a review decision on a rematch request. */
+  TEAM_REMATCH_REVIEWED: 'team.rematch.reviewed',
+
+  /** Fired when a successor invitation is issued for an approved rematch. */
+  TEAM_REMATCH_SUCCESSOR_INVITED: 'team.rematch.successor-invited',
+
+  /** Fired when a successor accepts a rematch invitation. */
+  TEAM_REMATCH_INVITATION_ACCEPTED: 'team.rematch.invitation-accepted',
+
+  /** Fired when a successor invitation expires without acceptance. */
+  TEAM_REMATCH_INVITATION_EXPIRED: 'team.rematch.invitation-expired',
+
+  /** Fired when a continuity plan is recorded for an in-flight rematch. */
+  TEAM_REMATCH_CONTINUITY_PLANNED: 'team.rematch.continuity-planned',
+
+  /** Fired when required consent is captured for a rematch. */
+  TEAM_REMATCH_CONSENT_CAPTURED: 'team.rematch.consent-captured',
+
+  /** Fired when a rematch completes and membership is transferred. */
+  TEAM_REMATCH_COMPLETED: 'team.rematch.completed',
+
+  /** Fired when a rematch request is rejected during review. */
+  TEAM_REMATCH_REJECTED: 'team.rematch.rejected',
+
+  /** Fired when a rematch request is cancelled before completion. */
+  TEAM_REMATCH_CANCELLED: 'team.rematch.cancelled',
+
   /** Fired after a user creates a research theme / saved-search subscription (CAPSTONE-031). */
   RESEARCH_THEME_SUBSCRIPTION_CREATED: 'research-theme.subscription.created',
 

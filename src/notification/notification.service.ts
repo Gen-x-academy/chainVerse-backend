@@ -70,6 +70,51 @@ export class NotificationService {
   }
 
   /**
+   * Create a notification at most once for a given deduplication key.
+   *
+   * The key is stored on the notification document (e.g. `rematch:<requestId>:<transition>`)
+   * and backed by a unique index, so retries and concurrent transitions cannot
+   * produce duplicate notifications. When a notification for the key already
+   * exists, the existing record is returned instead of creating a new one.
+   */
+  async createDeduplicated(
+    payload: CreateNotificationDto,
+    deduplicationKey: string,
+    prefs?: UserPreferences,
+  ): Promise<Notification | null> {
+    if (!this.shouldSend(payload.type, prefs)) {
+      return null;
+    }
+
+    const existing = await this.notificationModel
+      .findOne({ deduplicationKey })
+      .exec();
+    if (existing) {
+      return existing;
+    }
+
+    try {
+      const notification = new this.notificationModel({
+        ...payload,
+        deduplicationKey,
+      });
+      return await notification.save();
+    } catch (error) {
+      // Concurrent insert raced past the pre-check; the unique index rejects the
+      // duplicate. Return the winner's record so callers stay idempotent.
+      if ((error as { code?: number })?.code === 11000) {
+        const winner = await this.notificationModel
+          .findOne({ deduplicationKey })
+          .exec();
+        if (winner) {
+          return winner;
+        }
+      }
+      throw error;
+    }
+  }
+
+  /**
    * CAPSTONE-031: dispatch a research theme alert with consent enforcement and
    * idempotent deduplication.
    *

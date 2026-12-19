@@ -32,6 +32,10 @@ import { PaginationModule } from '../common/pagination/pagination.module';
     OrganizationInvitationService,
     OrganizationRolesGuard,
   ],
-  exports: [OrganizationMemberService, OrganizationInvitationService],
+  exports: [
+    OrganizationMemberService,
+    OrganizationInvitationService,
+    MongooseModule,
+  ],
 })
 export class OrganizationMemberModule {}

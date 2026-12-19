@@ -147,9 +147,58 @@ export class OrganizationInvitationService {
     return member;
   }
 
+  /**
+   * Atomically transitions a pending invitation to ACCEPTED, guarded by
+   * status and expiry. Returns null when the invitation was already consumed
+   * (accepted/revoked/expired) or has expired, so callers can apply successor
+   * invitations exactly once under concurrency.
+   */
+  async consumePending(
+    token: string,
+    accepterUserId: string,
+  ): Promise<OrganizationInvitation | null> {
+    const now = new Date();
+    const consumed = await this.invitationModel
+      .findOneAndUpdate(
+        {
+          token,
+          status: InvitationStatus.PENDING,
+          expiresAt: { $gt: now },
+        },
+        {
+          $set: {
+            status: InvitationStatus.ACCEPTED,
+            acceptedAt: now,
+            acceptedBy: accepterUserId,
+          },
+        },
+        { new: true },
+      )
+      .exec();
+
+    if (consumed) {
+      return consumed;
+    }
+
+    // Mark stale pending invitations as expired so they cannot be retried.
+    await this.invitationModel
+      .updateOne(
+        {
+          token,
+          status: InvitationStatus.PENDING,
+          expiresAt: { $lte: now },
+        },
+        { $set: { status: InvitationStatus.EXPIRED } },
+      )
+      .exec();
+
+    return null;
+  }
+
   async revoke(
     invitationId: string,
     revokerRole: OrganizationRole,
+=======
     audit?: AuditContext,
   ): Promise<{ id: string; revoked: boolean }> {
     if (
