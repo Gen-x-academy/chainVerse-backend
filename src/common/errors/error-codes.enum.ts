@@ -607,4 +607,20 @@ export enum ErrorCode {
   RES_CONDUCT_POLICY_NOT_FOUND = 'RES_CONDUCT_POLICY_NOT_FOUND',
   /** The requested conduct breach reference was not found. */
   RES_CONDUCT_BREACH_NOT_FOUND = 'RES_CONDUCT_BREACH_NOT_FOUND',
+  /** Guardian consent is required before the participant may proceed (CAPSTONE-051). */
+  BIZ_GUARDIAN_CONSENT_REQUIRED = 'BIZ_GUARDIAN_CONSENT_REQUIRED',
+  /** The consent targets material terms that are no longer current; re-consent is required. */
+  BIZ_GUARDIAN_CONSENT_STALE = 'BIZ_GUARDIAN_CONSENT_STALE',
+  /** The guardian relationship is not verified (or its verification has expired). */
+  BIZ_GUARDIAN_RELATIONSHIP_UNVERIFIED = 'BIZ_GUARDIAN_RELATIONSHIP_UNVERIFIED',
+  /** A participant may never act as their own guardian. */
+  BIZ_GUARDIAN_SELF_CONSENT_DENIED = 'BIZ_GUARDIAN_SELF_CONSENT_DENIED',
+  /** The consent lifecycle transition is not permitted from the current state. */
+  BIZ_GUARDIAN_CONSENT_INVALID_TRANSITION = 'BIZ_GUARDIAN_CONSENT_INVALID_TRANSITION',
+  /** The requested guardian consent requirement was not found. */
+  RES_GUARDIAN_CONSENT_REQUIREMENT_NOT_FOUND = 'RES_GUARDIAN_CONSENT_REQUIREMENT_NOT_FOUND',
+  /** The requested guardian relationship reference was not found. */
+  RES_GUARDIAN_RELATIONSHIP_NOT_FOUND = 'RES_GUARDIAN_RELATIONSHIP_NOT_FOUND',
+  /** The requested guardian consent decision was not found. */
+  RES_GUARDIAN_CONSENT_NOT_FOUND = 'RES_GUARDIAN_CONSENT_NOT_FOUND',
 }
