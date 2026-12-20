@@ -146,6 +146,8 @@ import { ResearchThemeSubscriptionsModule } from './research-theme-subscriptions
 import { CapstoneProposalsModule } from './capstone-proposals/capstone-proposals.module';
 // Public discovery protection (CAPSTONE-032)
 import { DiscoveryProtectionModule } from './discovery-protection/discovery-protection.module';
+// Team membership changes (CAPSTONE-047)
+import { TeamMembershipModule } from './team-membership/team-membership.module';
 import { CareerModule } from './career/career.module';
 import { CareerEmployerModule } from './career-employer/career-employer.module';
 import { CareerVerificationModule } from './career-verification/career-verification.module';
@@ -316,6 +318,7 @@ import { CareerWorkspaceModule } from './career-workspace/career-workspace.modul
     ResearchThemeSubscriptionsModule,
     CapstoneProposalsModule,
     DiscoveryProtectionModule,
+    TeamMembershipModule,
     CareerModule,
     CareerEmployerModule,
     CareerVerificationModule,

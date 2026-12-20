@@ -36,6 +36,18 @@ import {
   ReserveBudgetResponse,
 } from './responses';
 
+export interface ActiveFundingRoles {
+  tenantId: string;
+  projectId: string;
+  memberId: string;
+  isPayer: boolean;
+  isRecipient: boolean;
+  recipientShareBps: number;
+  isApprover: boolean;
+  hasActiveReservations: boolean;
+  hasActiveEscrowIntents: boolean;
+}
+
 @Injectable()
 export class ProjectFundingService {
   constructor(
@@ -393,6 +405,104 @@ export class ProjectFundingService {
         return this.toIntentResponse(record);
       },
     );
+  }
+
+  /**
+   * Returns the active funding responsibilities held by a member within a
+   * project so the team membership service can enforce funding invariants
+   * before removing or changing a member's role.
+   */
+  getActiveFundingRoles(
+    tenantId: string,
+    projectId: string,
+    memberId: string,
+  ): ActiveFundingRoles {
+    const model = this.repository.findModelByProject(tenantId, projectId);
+    const roles: ActiveFundingRoles = {
+      tenantId,
+      projectId,
+      memberId,
+      isPayer: false,
+      isRecipient: false,
+      recipientShareBps: 0,
+      isApprover: false,
+      hasActiveReservations: false,
+      hasActiveEscrowIntents: false,
+    };
+    if (!model) {
+      return roles;
+    }
+    if (model.payerId === memberId) {
+      roles.isPayer = true;
+    }
+    const recipient = model.recipients.find(
+      (item) => item.memberId === memberId,
+    );
+    if (recipient) {
+      roles.isRecipient = true;
+      roles.recipientShareBps = recipient.shareBps;
+    }
+    const plans = this.repository
+      .listPlans(tenantId)
+      .filter((plan) => plan.projectId === projectId);
+    roles.isApprover = plans.some(
+      (plan) => plan.approverId === memberId,
+    );
+    const planIds = new Set(plans.map((plan) => plan.planId));
+    const now = Date.now();
+    roles.hasActiveReservations = this.repository
+      .listReservations(tenantId)
+      .some(
+        (reservation) =>
+          planIds.has(reservation.planId) &&
+          Date.parse(reservation.expiresAt) > now,
+      );
+    roles.hasActiveEscrowIntents = this.repository
+      .listIntents(tenantId)
+      .some(
+        (intent) =>
+          intent.projectId === projectId &&
+          Date.parse(intent.expiresAt) > now,
+      );
+    return roles;
+  }
+
+  /**
+   * Validates that a member being removed or role-changed does not hold active
+   * funding responsibilities (payer, approver or recipient obligations) that
+   * would break funding invariants.
+   */
+  assertMemberCanChangeFundingRole(
+    tenantId: string,
+    projectId: string,
+    memberId: string,
+    change: 'remove' | 'role_change',
+  ): void {
+    const roles = this.getActiveFundingRoles(tenantId, projectId, memberId);
+    const blockers: string[] = [];
+    if (roles.isPayer) {
+      blockers.push('payer');
+    }
+    if (roles.isRecipient) {
+      blockers.push('recipient');
+    }
+    if (roles.isApprover) {
+      blockers.push('approver');
+    }
+    if (blockers.length > 0) {
+      throw new BusinessRuleException(
+        `Cannot ${change === 'remove' ? 'remove' : 'change the role of'} a member with active funding responsibilities`,
+        ErrorCode.BIZ_INVALID_STATE_TRANSITION,
+        { fields: blockers },
+      );
+    }
+    if (roles.hasActiveReservations || roles.hasActiveEscrowIntents) {
+      throw new BusinessRuleException(
+        'Cannot change membership while the project has active funding reservations or escrow intents',
+        ErrorCode.BIZ_INVALID_STATE_TRANSITION,
+        { fields: ['reservations', 'escrowIntents'] },
+      );
+    }
   }
 
   private withIdempotency<T>(

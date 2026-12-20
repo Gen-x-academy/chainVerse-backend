@@ -194,6 +194,24 @@ export const DomainEvents = {
 
   /** Fired when a public discovery request is rejected by scraping/bot controls (CAPSTONE-032). */
   DISCOVERY_SCRAPING_BLOCKED: 'discovery.scraping.blocked',
+
+  /** Fired after a member joins a team (CAPSTONE-047). */
+  TEAM_MEMBER_JOINED: 'team.member.joined',
+
+  /** Fired after a member leaves a team voluntarily (CAPSTONE-047). */
+  TEAM_MEMBER_LEFT: 'team.member.left',
+
+  /** Fired after a member is removed from a team by an authorized actor (CAPSTONE-047). */
+  TEAM_MEMBER_REMOVED: 'team.member.removed',
+
+  /** Fired after a member's team role changes (CAPSTONE-047). */
+  TEAM_MEMBER_ROLE_CHANGED: 'team.member.role-changed',
+
+  /** Fired after a member is substituted by another member (CAPSTONE-047). */
+  TEAM_MEMBER_SUBSTITUTED: 'team.member.substituted',
+
+  /** Fired once per applied membership transition, including effective-date changes (CAPSTONE-047). */
+  TEAM_MEMBERSHIP_TRANSITION_APPLIED: 'team.membership.transition-applied',
 } as const;
 
 export type DomainEventName = (typeof DomainEvents)[keyof typeof DomainEvents];

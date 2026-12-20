@@ -79,6 +79,37 @@ const TEAM_NOTIFICATION_BLOCKED_FIELDS = new Set([
  */
 export const RESEARCH_THEME_ALERT_TYPE = 'research_theme_alert';
 
+/** Team membership event types supported by the notification helper. */
+export type TeamMembershipEventType =
+  | 'team_member_joined'
+  | 'team_member_left'
+  | 'team_member_removed'
+  | 'team_member_role_changed'
+  | 'team_member_substituted';
+
+const TEAM_MEMBERSHIP_EVENTS = new Set<string>([
+  'team_member_joined',
+  'team_member_left',
+  'team_member_removed',
+  'team_member_role_changed',
+  'team_member_substituted',
+]);
+
+/**
+ * Minimal, non-sensitive payload accepted for team membership notifications.
+ * Deliberately excludes private proposal, research, identity, and financial
+ * content; only identifiers and role labels may be carried.
+ */
+export interface TeamMembershipNotificationInput {
+  userId: string;
+  teamId: string;
+  eventType: TeamMembershipEventType;
+  role?: string;
+  effectiveAt?: Date | string;
+  actorId?: string;
+  idempotencyKey?: string;
+}
+
 /**
  * Minimal shape of user account-settings documents used for preference checks.
  * Both student and tutor settings share this surface.
@@ -230,6 +261,72 @@ export class NotificationService {
       }
       throw error;
     }
+  }
+
+  /**
+   * Dispatch a team membership notification (join, leave, removal, role
+   * change, substitution) while honouring the recipient's channel
+   * preferences and mandatory-event rules.
+   *
+   * The payload is minimized to identifiers and role labels only; no private
+   * proposal, research, identity, or financial content is persisted or logged.
+   * Returns `null` when the recipient has opted out of non-mandatory events.
+   */
+  async notifyTeamMembership(
+    input: TeamMembershipNotificationInput,
+    prefs?: UserPreferences,
+  ): Promise<Notification | null> {
+    if (!TEAM_MEMBERSHIP_EVENTS.has(input.eventType)) {
+      return null;
+    }
+    if (!this.shouldSend(input.eventType, prefs)) {
+      return null;
+    }
+
+    const payload: CreateNotificationDto = {
+      userId: input.userId,
+      type: input.eventType,
+      title: this.teamMembershipTitle(input.eventType),
+      message: this.teamMembershipMessage(input),
+      isRead: false,
+    } as CreateNotificationDto;
+
+    const notification = new this.notificationModel(payload);
+    return notification.save();
+  }
+
+  private teamMembershipTitle(eventType: TeamMembershipEventType): string {
+    switch (eventType) {
+      case 'team_member_joined':
+        return 'Team membership joined';
+      case 'team_member_left':
+        return 'Team membership left';
+      case 'team_member_removed':
+        return 'Team membership removed';
+      case 'team_member_role_changed':
+        return 'Team membership role changed';
+      case 'team_member_substituted':
+        return 'Team membership substituted';
+      default:
+        return 'Team membership update';
+    }
+  }
+
+  private teamMembershipMessage(
+    input: TeamMembershipNotificationInput,
+  ): string {
+    const parts = [`Team ${input.teamId}`];
+    if (input.role) {
+      parts.push(`role: ${input.role}`);
+    }
+    if (input.effectiveAt) {
+      const effective =
+        input.effectiveAt instanceof Date
+          ? input.effectiveAt.toISOString()
+          : input.effectiveAt;
+      parts.push(`effective: ${effective}`);
+    }
+    return parts.join(' | ');
   }
 
   async findAll(paginationDto: FindNotificationsDto) {

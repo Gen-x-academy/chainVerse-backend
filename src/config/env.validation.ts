@@ -93,6 +93,10 @@ export const envValidationSchema = Joi.object({
   // ── Scholarship finance background jobs ───────────────────────────────────
   SCHOLARSHIP_FINANCE_JOBS_ENABLED: Joi.boolean().default(false),
   SCHOLARSHIP_FINANCE_JOB_INTERVAL_MS: Joi.number().integer().min(60000).default(900000),
+  // ── Team membership background jobs ───────────────────────────────────────
+  TEAM_MEMBERSHIP_JOBS_ENABLED: Joi.boolean().default(false),
+  TEAM_MEMBERSHIP_RECONCILIATION_INTERVAL_MS: Joi.number().integer().min(60000).default(900000),
+  TEAM_MEMBERSHIP_NOTIFICATION_BATCH_SIZE: Joi.number().integer().min(1).max(1000).default(100),
 }).options({ allowUnknown: true });
 import {
   IsString,
@@ -345,4 +349,23 @@ export class EnvironmentVariables {
   @IsBoolean()
   @Transform(({ value }) => value === 'true')
   REFERRAL_ENABLE_VPN_DETECTION?: boolean = false;
+
+  // Team membership background processing
+  @IsOptional()
+  @IsBoolean()
+  @Transform(({ value }) => value === 'true')
+  TEAM_MEMBERSHIP_JOBS_ENABLED?: boolean = false;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(60000)
+  @Transform(({ value }) => parseInt(value, 10) || 900000)
+  TEAM_MEMBERSHIP_RECONCILIATION_INTERVAL_MS?: number = 900000;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  @Max(1000)
+  @Transform(({ value }) => parseInt(value, 10) || 100)
+  TEAM_MEMBERSHIP_NOTIFICATION_BATCH_SIZE?: number = 100;
 }
