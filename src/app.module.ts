@@ -132,12 +132,22 @@ import { ProjectWorkspaceModule } from './project-workspace/project-workspace.mo
 import { WorkBreakdownModule } from './work-breakdown/work-breakdown.module';
 // Project teams (CAPSTONE-041/042/043/044)
 import { ProjectTeamsModule } from './project-teams/project-teams.module';
+// Proposal questions (CAPSTONE-035), evidence (CAPSTONE-036), eligibility (CAPSTONE-037)
+import { ProposalQuestionsModule } from './proposal-questions/proposal-questions.module';
+import { ProposalEvidenceModule } from './proposal-evidence/proposal-evidence.module';
+import { ProposalEligibilityModule } from './proposal-eligibility/proposal-eligibility.module';
+// Team conflicts of interest (CAPSTONE-045)
+import { TeamConflictsModule } from './team-conflicts/team-conflicts.module';
 // Research theme subscriptions (CAPSTONE-031)
 import { ResearchThemeSubscriptionsModule } from './research-theme-subscriptions/research-theme-subscriptions.module';
 // Capstone proposal drafts and autosave revisions (CAPSTONE-033/034)
 import { CapstoneProposalsModule } from './capstone-proposals/capstone-proposals.module';
 // Public discovery protection (CAPSTONE-032)
 import { DiscoveryProtectionModule } from './discovery-protection/discovery-protection.module';
+import { CareerModule } from './career/career.module';
+import { CareerEmployerModule } from './career-employer/career-employer.module';
+import { CareerVerificationModule } from './career-verification/career-verification.module';
+import { CareerWorkspaceModule } from './career-workspace/career-workspace.module';
 
 @Module({
   imports: [
@@ -296,9 +306,17 @@ import { DiscoveryProtectionModule } from './discovery-protection/discovery-prot
     ProjectWorkspaceModule,
     WorkBreakdownModule,
     ProjectTeamsModule,
+    ProposalQuestionsModule,
+    ProposalEvidenceModule,
+    ProposalEligibilityModule,
+    TeamConflictsModule,
     ResearchThemeSubscriptionsModule,
     CapstoneProposalsModule,
     DiscoveryProtectionModule,
+    CareerModule,
+    CareerEmployerModule,
+    CareerVerificationModule,
+    CareerWorkspaceModule,
   ],
   controllers: [AppController],
   providers: [

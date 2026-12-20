@@ -33,6 +33,96 @@ const migrations: Array<{
         .updateMany({ courseTitle: { $exists: true } }, { $rename: { courseTitle: 'title' } });
     },
   },
+  {
+    // CAPSTONE-035: versioned, typed proposal questions per call.
+    name: '003_proposal_question_versions',
+    async up(db) {
+      const col = db.collection('proposalquestionversions');
+      await col.createIndex(
+        { tenantId: 1, callId: 1, questionKey: 1, version: 1 },
+        { unique: true, name: 'uniq_question_version' }
+      );
+      await col.createIndex(
+        { tenantId: 1, callId: 1, order: 1 },
+        { name: 'idx_question_call_order' }
+      );
+      await col.createIndex(
+        { tenantId: 1, callId: 1, status: 1 },
+        { name: 'idx_question_call_status' }
+      );
+    },
+  },
+  {
+    // CAPSTONE-036: proposal evidence attachments with scan/retention/deletion state.
+    name: '004_proposal_evidence_attachments',
+    async up(db) {
+      const col = db.collection('proposalevidenceattachments');
+      await col.createIndex(
+        { tenantId: 1, proposalId: 1, checksum: 1, purpose: 1 },
+        { unique: true, name: 'uniq_evidence_checksum_purpose' }
+      );
+      await col.createIndex(
+        { tenantId: 1, proposalId: 1, deletionStatus: 1 },
+        { name: 'idx_evidence_proposal_deletion' }
+      );
+      await col.createIndex(
+        { tenantId: 1, scanState: 1, createdAt: 1 },
+        { name: 'idx_evidence_scan_state' }
+      );
+      await col.createIndex(
+        { tenantId: 1, retentionExpiresAt: 1 },
+        { name: 'idx_evidence_retention' }
+      );
+    },
+  },
+  {
+    // CAPSTONE-037: eligibility preflight evaluations (idempotent per proposal+call revision).
+    name: '005_proposal_eligibility_preflights',
+    async up(db) {
+      const col = db.collection('proposaleligibilitypreflights');
+      await col.createIndex(
+        { tenantId: 1, proposalId: 1, callRevision: 1, requestKey: 1 },
+        { unique: true, name: 'uniq_preflight_request' }
+      );
+      await col.createIndex(
+        { tenantId: 1, proposalId: 1, createdAt: -1 },
+        { name: 'idx_preflight_proposal_recent' }
+      );
+      await col.createIndex(
+        { tenantId: 1, outcome: 1, createdAt: -1 },
+        { name: 'idx_preflight_outcome' }
+      );
+    },
+  },
+  {
+    // CAPSTONE-045: team conflict declarations and detection checks.
+    name: '006_team_conflict_declarations',
+    async up(db) {
+      const declarations = db.collection('teamconflictdedarations');
+      await declarations.createIndex(
+        { tenantId: 1, teamId: 1, memberId: 1, counterpartId: 1, relationshipType: 1 },
+        { unique: true, name: 'uniq_conflict_declaration' }
+      );
+      await declarations.createIndex(
+        { tenantId: 1, teamId: 1, status: 1 },
+        { name: 'idx_conflict_declaration_team_status' }
+      );
+
+      const checks = db.collection('teamconflictchecks');
+      await checks.createIndex(
+        { tenantId: 1, teamId: 1, checkKey: 1 },
+        { unique: true, name: 'uniq_conflict_check_key' }
+      );
+      await checks.createIndex(
+        { tenantId: 1, teamId: 1, createdAt: -1 },
+        { name: 'idx_conflict_check_team_recent' }
+      );
+      await checks.createIndex(
+        { tenantId: 1, outcome: 1, createdAt: -1 },
+        { name: 'idx_conflict_check_outcome' }
+      );
+    },
+  },
 ];
 
 async function run() {
