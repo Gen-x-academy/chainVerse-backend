@@ -125,6 +125,61 @@ export const DomainEvents = {
   /** Fired when a participant workload limit (concurrent projects, weekly time, team size, supervision capacity) is enforced (CAPSTONE-046). */
   CAPSTONE_WORKLOAD_LIMIT_ENFORCED: 'capstone.workload.limit-enforced',
 
+  /** Fired when a project team formation request is created (CAPSTONE-041). */
+  CAPSTONE_TEAM_FORMATION_REQUEST_CREATED:
+    'capstone.team-formation-request.created',
+
+  /** Fired when a project team formation request expires (CAPSTONE-041). */
+  CAPSTONE_TEAM_FORMATION_REQUEST_EXPIRED:
+    'capstone.team-formation-request.expired',
+
+  /** Fired when a participant is invited to a project team (CAPSTONE-042). */
+  CAPSTONE_TEAM_INVITATION_SENT: 'capstone.team-invitation.sent',
+
+  /** Fired when a project team invitation is accepted (CAPSTONE-042). */
+  CAPSTONE_TEAM_INVITATION_ACCEPTED: 'capstone.team-invitation.accepted',
+
+  /** Fired when a project team invitation expires (CAPSTONE-042). */
+  CAPSTONE_TEAM_INVITATION_EXPIRED: 'capstone.team-invitation.expired',
+
+  /** Fired when a project team invitation is revoked (CAPSTONE-042). */
+  CAPSTONE_TEAM_INVITATION_REVOKED: 'capstone.team-invitation.revoked',
+
+  /** Fired when a member or supervisor acceptance decision is recorded (CAPSTONE-043). */
+  CAPSTONE_TEAM_ACCEPTANCE_DECISION_RECORDED:
+    'capstone.team-acceptance-decision.recorded',
+
+  /** Fired once all required approvals activate a project team (CAPSTONE-043). */
+  CAPSTONE_TEAM_ACTIVATED: 'capstone.team.activated',
+
+  /** Fired when a project role definition is created (CAPSTONE-044). */
+  CAPSTONE_PROJECT_ROLE_CREATED: 'capstone.project-role.created',
+
+  /** Fired when a project role definition is updated (CAPSTONE-044). */
+  CAPSTONE_PROJECT_ROLE_UPDATED: 'capstone.project-role.updated',
+
+  /** Fired after a proposal question version is published (CAPSTONE-035). */
+  PROPOSAL_QUESTIONS_VERSION_PUBLISHED: 'proposal.questions.version-published',
+
+  /** Fired after a proposal evidence attachment is registered (CAPSTONE-036). */
+  PROPOSAL_EVIDENCE_ATTACHED: 'proposal.evidence.attached',
+
+  /** Fired when a proposal evidence attachment's malware-scan state changes (CAPSTONE-036). */
+  PROPOSAL_EVIDENCE_SCAN_STATE_CHANGED: 'proposal.evidence.scan-state-changed',
+
+  /** Fired when a proposal evidence attachment is marked deleted or purged (CAPSTONE-036). */
+  PROPOSAL_EVIDENCE_DELETION_STATE_CHANGED:
+    'proposal.evidence.deletion-state-changed',
+
+  /** Fired after a proposal eligibility preflight evaluation completes (CAPSTONE-037). */
+  PROPOSAL_ELIGIBILITY_PREFLIGHT_EVALUATED:
+    'proposal.eligibility.preflight-evaluated',
+
+  /** Fired when a team conflict of interest is detected (CAPSTONE-045). */
+  TEAM_CONFLICT_DETECTED: 'team.conflict.detected',
+
+  /** Fired when team activation is blocked by an unresolved conflict (CAPSTONE-045). */
+  TEAM_ACTIVATION_BLOCKED: 'team.activation.blocked',
   /** Fired after a user creates a research theme / saved-search subscription (CAPSTONE-031). */
   RESEARCH_THEME_SUBSCRIPTION_CREATED: 'research-theme.subscription.created',
 
