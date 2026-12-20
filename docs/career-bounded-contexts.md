@@ -11,12 +11,12 @@ enforces tenant scope, nothing more.
 
 ## Context split
 
-| Bounded context | Owns | References by typed id |
-| --- | --- | --- |
-| `candidate` | Candidate | Credential |
-| `employer` | Employer, Opportunity | — |
-| `hiring` | Application, Offer, Placement | Candidate, Employer, Opportunity |
-| `credential` | Credential | Candidate |
+| Bounded context | Owns                          | References by typed id           |
+| --------------- | ----------------------------- | -------------------------------- |
+| `candidate`     | Candidate                     | Credential                       |
+| `employer`      | Employer, Opportunity         | —                                |
+| `hiring`        | Application, Offer, Placement | Candidate, Employer, Opportunity |
+| `credential`    | Credential                    | Candidate                        |
 
 Every canonical entity is owned by exactly one context. Contexts do not
 share database aggregates or mutable lifecycle state, and a context never

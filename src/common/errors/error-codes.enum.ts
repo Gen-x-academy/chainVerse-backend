@@ -607,4 +607,40 @@ export enum ErrorCode {
   RES_CONDUCT_POLICY_NOT_FOUND = 'RES_CONDUCT_POLICY_NOT_FOUND',
   /** The requested conduct breach reference was not found. */
   RES_CONDUCT_BREACH_NOT_FOUND = 'RES_CONDUCT_BREACH_NOT_FOUND',
+  /** Guardian consent is required before the participant may proceed (CAPSTONE-051). */
+  BIZ_GUARDIAN_CONSENT_REQUIRED = 'BIZ_GUARDIAN_CONSENT_REQUIRED',
+  /** The consent targets material terms that are no longer current; re-consent is required. */
+  BIZ_GUARDIAN_CONSENT_STALE = 'BIZ_GUARDIAN_CONSENT_STALE',
+  /** The guardian relationship is not verified (or its verification has expired). */
+  BIZ_GUARDIAN_RELATIONSHIP_UNVERIFIED = 'BIZ_GUARDIAN_RELATIONSHIP_UNVERIFIED',
+  /** A participant may never act as their own guardian. */
+  BIZ_GUARDIAN_SELF_CONSENT_DENIED = 'BIZ_GUARDIAN_SELF_CONSENT_DENIED',
+  /** The consent lifecycle transition is not permitted from the current state. */
+  BIZ_GUARDIAN_CONSENT_INVALID_TRANSITION = 'BIZ_GUARDIAN_CONSENT_INVALID_TRANSITION',
+  /** The requested guardian consent requirement was not found. */
+  RES_GUARDIAN_CONSENT_REQUIREMENT_NOT_FOUND = 'RES_GUARDIAN_CONSENT_REQUIREMENT_NOT_FOUND',
+  /** The requested guardian relationship reference was not found. */
+  RES_GUARDIAN_RELATIONSHIP_NOT_FOUND = 'RES_GUARDIAN_RELATIONSHIP_NOT_FOUND',
+  /** The requested guardian consent decision was not found. */
+  RES_GUARDIAN_CONSENT_NOT_FOUND = 'RES_GUARDIAN_CONSENT_NOT_FOUND',
+
+  // ── Project charter amendments (CAPSTONE-052) ───────────────────────────
+  /** The active charter (or amendment) was not found in the addressed tenant. */
+  RES_CHARTER_AMENDMENT_NOT_FOUND = 'RES_CHARTER_AMENDMENT_NOT_FOUND',
+  /** The amendment lifecycle transition is not permitted from its current status. */
+  BIZ_CHARTER_AMENDMENT_INVALID_TRANSITION = 'BIZ_CHARTER_AMENDMENT_INVALID_TRANSITION',
+  /** The amendment was proposed against a charter version that is no longer current. */
+  BIZ_CHARTER_AMENDMENT_STALE_BASE = 'BIZ_CHARTER_AMENDMENT_STALE_BASE',
+  /** The amendment revision changed between read and write; reload and retry. */
+  BIZ_CHARTER_AMENDMENT_STALE_REVISION = 'BIZ_CHARTER_AMENDMENT_STALE_REVISION',
+  /** The proposer may not approve their own amendment. */
+  BIZ_CHARTER_AMENDMENT_SELF_APPROVAL = 'BIZ_CHARTER_AMENDMENT_SELF_APPROVAL',
+  /** This approver has already recorded a decision on the amendment. */
+  BIZ_CHARTER_AMENDMENT_ALREADY_DECIDED = 'BIZ_CHARTER_AMENDMENT_ALREADY_DECIDED',
+  /** The amendment cannot take effect before its effective date. */
+  BIZ_CHARTER_AMENDMENT_NOT_YET_EFFECTIVE = 'BIZ_CHARTER_AMENDMENT_NOT_YET_EFFECTIVE',
+  /** The effective date is invalid or in the past. */
+  VAL_CHARTER_AMENDMENT_EFFECTIVE_DATE = 'VAL_CHARTER_AMENDMENT_EFFECTIVE_DATE',
+  /** An open amendment already covers one of the proposed sections. */
+  BIZ_CHARTER_AMENDMENT_SECTION_CONFLICT = 'BIZ_CHARTER_AMENDMENT_SECTION_CONFLICT',
 }
