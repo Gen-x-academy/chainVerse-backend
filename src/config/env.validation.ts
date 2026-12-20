@@ -93,6 +93,16 @@ export const envValidationSchema = Joi.object({
   // ── Scholarship finance background jobs ───────────────────────────────────
   SCHOLARSHIP_FINANCE_JOBS_ENABLED: Joi.boolean().default(false),
   SCHOLARSHIP_FINANCE_JOB_INTERVAL_MS: Joi.number().integer().min(60000).default(900000),
+
+  // ── Team rematching workflow (CAPSTONE-048) ───────────────────────────────
+  TEAM_REMATCH_ENABLED: Joi.boolean().default(true),
+  TEAM_REMATCH_INVITATION_EXPIRY_DAYS: Joi.number().integer().min(1).max(90).default(7),
+  TEAM_REMATCH_REMINDER_LEAD_HOURS: Joi.number().integer().min(1).max(720).default(48),
+  TEAM_REMATCH_CONTINUITY_FOLLOWUP_INTERVAL_MS: Joi.number()
+    .integer()
+    .min(60000)
+    .default(86400000),
+  TEAM_REMATCH_SWEEPER_INTERVAL_MS: Joi.number().integer().min(0).default(60000),
   // ── Team membership background jobs ───────────────────────────────────────
   TEAM_MEMBERSHIP_JOBS_ENABLED: Joi.boolean().default(false),
   TEAM_MEMBERSHIP_RECONCILIATION_INTERVAL_MS: Joi.number().integer().min(60000).default(900000),
@@ -350,6 +360,25 @@ export class EnvironmentVariables {
   @Transform(({ value }) => value === 'true')
   REFERRAL_ENABLE_VPN_DETECTION?: boolean = false;
 
+  // Team rematching workflow (CAPSTONE-048)
+  @IsOptional()
+  @IsBoolean()
+  @Transform(({ value }) => value === 'true')
+  TEAM_REMATCH_ENABLED?: boolean = true;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  @Max(90)
+  @Transform(({ value }) => parseInt(value, 10) || 7)
+  TEAM_REMATCH_INVITATION_EXPIRY_DAYS?: number = 7;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  @Max(720)
+  @Transform(({ value }) => parseInt(value, 10) || 48)
+  TEAM_REMATCH_REMINDER_LEAD_HOURS?: number = 48;
   // Team membership background processing
   @IsOptional()
   @IsBoolean()
@@ -359,6 +388,14 @@ export class EnvironmentVariables {
   @IsOptional()
   @IsNumber()
   @Min(60000)
+  @Transform(({ value }) => parseInt(value, 10) || 86400000)
+  TEAM_REMATCH_CONTINUITY_FOLLOWUP_INTERVAL_MS?: number = 86400000;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Transform(({ value }) => parseInt(value, 10) || 60000)
+  TEAM_REMATCH_SWEEPER_INTERVAL_MS?: number = 60000;
   @Transform(({ value }) => parseInt(value, 10) || 900000)
   TEAM_MEMBERSHIP_RECONCILIATION_INTERVAL_MS?: number = 900000;
 

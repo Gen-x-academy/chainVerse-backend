@@ -131,6 +131,8 @@ import { ReviewOutcomesModule } from './review-outcomes/review-outcomes.module';
 import { ProjectWorkspaceModule } from './project-workspace/project-workspace.module';
 // Work Breakdown Structures (CAPSTONE-058)
 import { WorkBreakdownModule } from './work-breakdown/work-breakdown.module';
+// Team rematching workflow (CAPSTONE-048)
+import { TeamRematchingModule } from './team-rematching/team-rematching.module';
 // Capstone proposals (CAPSTONE-038/039/040/046)
 import { CapstoneProposalModule } from './capstone-proposal/capstone-proposal.module';
 // Project teams (CAPSTONE-041/042/043/044)
@@ -311,6 +313,7 @@ import { CareerWorkspaceModule } from './career-workspace/career-workspace.modul
     MentorshipOperationsModule,
     ProjectWorkspaceModule,
     WorkBreakdownModule,
+    TeamRematchingModule,
     CapstoneProposalModule,
     ProjectTeamsModule,
     ProposalQuestionsModule,

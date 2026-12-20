@@ -97,6 +97,43 @@ export const queueLength = new client.Gauge({
   registers: [register],
 });
 
+// Team rematching workflow metrics (CAPSTONE-048)
+export const rematchTransitionTotal = new client.Counter({
+  name: 'alian_structure_rematch_transition_total',
+  help: 'Total number of team rematch workflow state transitions',
+  labelNames: ['from_state', 'to_state', 'outcome'],
+  registers: [register],
+});
+
+export const rematchInvalidTransitionTotal = new client.Counter({
+  name: 'alian_structure_rematch_invalid_transition_total',
+  help: 'Total number of rejected team rematch workflow transitions',
+  labelNames: ['from_state', 'requested_state', 'reason'],
+  registers: [register],
+});
+
+export const rematchSweeperRunsTotal = new client.Counter({
+  name: 'alian_structure_rematch_sweeper_runs_total',
+  help: 'Total number of team rematch sweeper runs',
+  labelNames: ['outcome'],
+  registers: [register],
+});
+
+export const rematchSweeperDuration = new client.Histogram({
+  name: 'alian_structure_rematch_sweeper_duration_seconds',
+  help: 'Duration of team rematch sweeper runs in seconds',
+  labelNames: ['outcome'],
+  buckets: [0.01, 0.05, 0.1, 0.3, 0.5, 1, 2, 5, 10, 30],
+  registers: [register],
+});
+
+export const rematchIdempotencyTotal = new client.Counter({
+  name: 'alian_structure_rematch_idempotency_total',
+  help: 'Total number of team rematch idempotency outcomes',
+  labelNames: ['operation', 'outcome'],
+  registers: [register],
+});
+
 // Capstone proposal metrics (CAPSTONE-038/039/040/046)
 // Labels intentionally exclude any private proposal, research, identity, or financial content.
 export const proposalSubmissionTotal = new client.Counter({
