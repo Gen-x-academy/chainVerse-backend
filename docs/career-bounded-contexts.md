@@ -101,9 +101,13 @@ writer gets `CAREER_BOUNDARY_STALE_VERSION`, so concurrent requests
 cannot both advance the same entity or duplicate applications, decisions,
 credentials, callbacks or notifications. A retry carrying the same
 idempotency key and target state is a no-op (no version bump, no
-duplicate side effect); reusing the key for a different target throws
-`CAREER_BOUNDARY_IDEMPOTENCY_CONFLICT`. Missing referenced aggregates
-throw `CAREER_BOUNDARY_MISSING_REFERENCE` instead of leaking a runtime
+duplicate side effect); reusing the key for a different target, or
+replaying it against a snapshot that never reached the recorded state,
+throws `CAREER_BOUNDARY_IDEMPOTENCY_CONFLICT`. Transition timestamps
+must be valid dates (`CAREER_BOUNDARY_INVALID_TIMESTAMP`) and versions
+positive integers. The registries and transition maps are frozen at
+runtime, so no consumer can mutate a terminal state open. Missing
+referenced aggregates throw `CAREER_BOUNDARY_MISSING_REFERENCE` instead of leaking a runtime
 type error, so dependency failures surface as stable, actionable codes.
 
 Persistence guidance: enforce the same rules in storage with a unique
@@ -127,13 +131,16 @@ scope here.
   health, age/date of birth, marital/family status, pregnancy, sexual
   orientation, political opinion, national origin, citizenship status,
   genetic information) must never enter ranking or screening inputs.
-  `assertNoProtectedAttributes` rejects them at any nesting level and
-  under any casing/separator spelling.
+  `assertNoProtectedAttributes` rejects them at any nesting level,
+  under any casing/separator/compound spelling (`candidateRace`,
+  `date_of_birth`), and inside `Map`/`Set`/symbol-keyed structures.
 - Resumes, application answers, identity evidence, accommodations,
   interview notes, salary expectations, offer terms and private financial
   documents never enter logs or public events. Integration events carry
   ids, tenant, status and version only; `assertPublicEventSafe` enforces
-  this at the boundary. Such payloads stay in their owning services,
+  this at the boundary, including reference keys (`answersRef`,
+  `termsRef`, `evidenceRef`, `resumeUrl`) that would leak a fetchable
+  handle to a private payload. Such payloads stay in their owning services,
   referenced by opaque id, and never go on public ledgers.
 - Accessibility: consumers must surface the stable `CAREER_BOUNDARY_*`
   error codes as text (not colour or icon alone) so assistive technology

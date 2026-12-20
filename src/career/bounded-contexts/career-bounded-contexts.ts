@@ -179,13 +179,21 @@ export type AnyCareerEntity =
   | Credential
   | Placement;
 
-export const CAREER_001_ITEM = {
+function deepFreeze<T>(value: T): T {
+  if (value && typeof value === 'object') {
+    Object.values(value as Record<string, unknown>).forEach(deepFreeze);
+    Object.freeze(value);
+  }
+  return value;
+}
+
+export const CAREER_001_ITEM = deepFreeze({
   id: 1,
   key: 'CAREER-001',
   name: 'Define career launchpad bounded contexts',
-};
+});
 
-export const CAREER_ITEMS = [CAREER_001_ITEM];
+export const CAREER_ITEMS = deepFreeze([CAREER_001_ITEM]);
 
 /**
  * Ownership registry. Every canonical entity is owned by exactly one
@@ -203,7 +211,7 @@ export const CAREER_BOUNDED_CONTEXTS: Record<
     publishes: string[];
     consumes: string[];
   }
-> = {
+> = deepFreeze({
   candidate: {
     name: 'Candidate',
     owner: ['Candidate'],
@@ -243,40 +251,41 @@ export const CAREER_BOUNDED_CONTEXTS: Record<
     publishes: ['career.credential.status_changed'],
     consumes: ['career.candidate.status_changed'],
   },
-};
+});
 
 export const CANDIDATE_TRANSITIONS: Record<CandidateStatus, CandidateStatus[]> =
-  {
+  deepFreeze({
     draft: ['active', 'archived'],
     active: ['suspended', 'archived'],
     suspended: ['active', 'archived'],
     archived: [],
-  };
+  });
 
-export const EMPLOYER_TRANSITIONS: Record<EmployerStatus, EmployerStatus[]> = {
-  draft: ['active', 'archived'],
-  active: ['suspended', 'blocked', 'archived'],
-  suspended: ['active', 'blocked', 'archived'],
-  blocked: ['archived'],
-  archived: [],
-};
+export const EMPLOYER_TRANSITIONS: Record<EmployerStatus, EmployerStatus[]> =
+  deepFreeze({
+    draft: ['active', 'archived'],
+    active: ['suspended', 'blocked', 'archived'],
+    suspended: ['active', 'blocked', 'archived'],
+    blocked: ['archived'],
+    archived: [],
+  });
 
 export const OPPORTUNITY_TRANSITIONS: Record<
   OpportunityStatus,
   OpportunityStatus[]
-> = {
+> = deepFreeze({
   draft: ['published', 'archived'],
   published: ['paused', 'closed', 'filled'],
   paused: ['published', 'closed', 'archived'],
   closed: ['archived'],
   filled: ['archived'],
   archived: [],
-};
+});
 
 export const APPLICATION_TRANSITIONS: Record<
   ApplicationStatus,
   ApplicationStatus[]
-> = {
+> = deepFreeze({
   draft: ['submitted', 'withdrawn'],
   submitted: ['screening', 'rejected', 'withdrawn', 'expired'],
   screening: ['interview', 'rejected', 'withdrawn', 'expired'],
@@ -286,50 +295,52 @@ export const APPLICATION_TRANSITIONS: Record<
   rejected: [],
   withdrawn: [],
   expired: [],
-};
+});
 
-export const OFFER_TRANSITIONS: Record<OfferStatus, OfferStatus[]> = {
-  draft: ['extended', 'rescinded'],
-  extended: ['accepted', 'declined', 'expired', 'rescinded'],
-  accepted: [],
-  declined: [],
-  expired: [],
-  rescinded: [],
-};
+export const OFFER_TRANSITIONS: Record<OfferStatus, OfferStatus[]> = deepFreeze(
+  {
+    draft: ['extended', 'rescinded'],
+    extended: ['accepted', 'declined', 'expired', 'rescinded'],
+    accepted: [],
+    declined: [],
+    expired: [],
+    rescinded: [],
+  },
+);
 
 export const CREDENTIAL_TRANSITIONS: Record<
   CredentialStatus,
   CredentialStatus[]
-> = {
+> = deepFreeze({
   pending: ['verified', 'rejected'],
   verified: ['expired', 'suspended', 'revoked'],
   rejected: ['pending'],
   expired: ['pending', 'revoked'],
   suspended: ['verified', 'revoked'],
   revoked: [],
-};
+});
 
 export const PLACEMENT_TRANSITIONS: Record<PlacementStatus, PlacementStatus[]> =
-  {
+  deepFreeze({
     proposed: ['confirmed', 'cancelled'],
     confirmed: ['active', 'cancelled'],
     active: ['completed', 'ended_early'],
     completed: [],
     ended_early: [],
     cancelled: [],
-  };
+  });
 
 /** Application states that block a second application for the same pair. */
-export const ACTIVE_APPLICATION_STATUSES: ApplicationStatus[] = [
+export const ACTIVE_APPLICATION_STATUSES: ApplicationStatus[] = deepFreeze([
   'draft',
   'submitted',
   'screening',
   'interview',
   'offer_extended',
   'hired',
-];
+]);
 
-export const CAREER_BOUNDARY_ERRORS = {
+export const CAREER_BOUNDARY_ERRORS = deepFreeze({
   INVALID_TRANSITION: 'CAREER_BOUNDARY_INVALID_TRANSITION',
   STALE_VERSION: 'CAREER_BOUNDARY_STALE_VERSION',
   ACTOR_REQUIRED: 'CAREER_BOUNDARY_ACTOR_REQUIRED',
@@ -346,10 +357,47 @@ export const CAREER_BOUNDARY_ERRORS = {
   INVALID_CREDENTIAL: 'CAREER_BOUNDARY_INVALID_CREDENTIAL',
   PROTECTED_ATTRIBUTE: 'CAREER_BOUNDARY_PROTECTED_ATTRIBUTE',
   PRIVATE_PAYLOAD: 'CAREER_BOUNDARY_PRIVATE_PAYLOAD',
-} as const;
+  INVALID_TIMESTAMP: 'CAREER_BOUNDARY_INVALID_TIMESTAMP',
+} as const);
 
 function fail(code: string): never {
   throw new Error(code);
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function isValidTimestamp(value: unknown): value is string {
+  return isNonEmptyString(value) && !Number.isNaN(Date.parse(value));
+}
+
+/** Opaque reference only: no whitespace, never an inline data: payload. */
+function isOpaqueRef(value: unknown): value is string {
+  return (
+    isNonEmptyString(value) &&
+    !/\s/.test(value.trim()) &&
+    !value.trim().toLowerCase().startsWith('data:')
+  );
+}
+
+function hasTypedId(value: unknown, prefix: string): boolean {
+  return (
+    typeof value === 'string' &&
+    value.startsWith(`${prefix}:`) &&
+    isNonEmptyString(value.slice(prefix.length + 1)) &&
+    !/\s/.test(value)
+  );
+}
+
+function hasKnownStatus(
+  status: unknown,
+  transitions: Record<string, string[]>,
+): boolean {
+  return (
+    typeof status === 'string' &&
+    Boolean(Object.prototype.hasOwnProperty.call(transitions, status))
+  );
 }
 
 export function assertCanTransition<T extends string>(
@@ -357,7 +405,11 @@ export function assertCanTransition<T extends string>(
   to: T,
   transitions: Record<T, T[]>,
 ): T {
-  if (!transitions[from]?.includes(to)) {
+  const targets =
+    transitions && Object.prototype.hasOwnProperty.call(transitions, from)
+      ? transitions[from]
+      : undefined;
+  if (!Array.isArray(targets) || !targets.includes(to)) {
     fail(CAREER_BOUNDARY_ERRORS.INVALID_TRANSITION);
   }
   return to;
@@ -440,26 +492,48 @@ export function applyCareerTransition<
   transitions: Record<Status, Status[]>,
   command: CareerTransitionCommand<Status>,
 ): E {
-  if (!entity) {
+  if (!entity || typeof entity !== 'object') {
     fail(CAREER_BOUNDARY_ERRORS.MISSING_REFERENCE);
   }
-  if (!command.actorId?.trim()) {
+  if (!command || typeof command !== 'object') {
     fail(CAREER_BOUNDARY_ERRORS.ACTOR_REQUIRED);
   }
-  if (!command.reason?.trim()) {
+  if (!isNonEmptyString(command.actorId)) {
+    fail(CAREER_BOUNDARY_ERRORS.ACTOR_REQUIRED);
+  }
+  if (!isNonEmptyString(command.reason)) {
     fail(CAREER_BOUNDARY_ERRORS.REASON_REQUIRED);
   }
-  const prior = entity.lastTransition;
+  if (!isValidTimestamp(command.at)) {
+    fail(CAREER_BOUNDARY_ERRORS.INVALID_TIMESTAMP);
+  }
   if (
-    command.idempotencyKey &&
-    prior?.idempotencyKey === command.idempotencyKey
+    command.idempotencyKey !== undefined &&
+    typeof command.idempotencyKey !== 'string'
   ) {
-    if (prior.to === command.to && prior.actorId === command.actorId) {
+    fail(CAREER_BOUNDARY_ERRORS.IDEMPOTENCY_CONFLICT);
+  }
+  const idempotencyKey = command.idempotencyKey?.trim() || undefined;
+  const prior = entity.lastTransition;
+  if (idempotencyKey && prior?.idempotencyKey === idempotencyKey) {
+    // A replay is only a no-op on the exact post-transition snapshot;
+    // the same key on any other state is a conflict, never a silent pass.
+    if (
+      prior.to === command.to &&
+      prior.actorId === command.actorId &&
+      entity.status === prior.to &&
+      entity.version === prior.version
+    ) {
       return entity;
     }
     fail(CAREER_BOUNDARY_ERRORS.IDEMPOTENCY_CONFLICT);
   }
-  if (command.expectedVersion !== entity.version) {
+  if (
+    !Number.isInteger(entity.version) ||
+    entity.version < 1 ||
+    !Number.isInteger(command.expectedVersion) ||
+    command.expectedVersion !== entity.version
+  ) {
     fail(CAREER_BOUNDARY_ERRORS.STALE_VERSION);
   }
   assertCanTransition(entity.status, command.to, transitions);
@@ -476,9 +550,7 @@ export function applyCareerTransition<
       from: entity.status,
       to: command.to,
       version,
-      ...(command.idempotencyKey
-        ? { idempotencyKey: command.idempotencyKey }
-        : {}),
+      ...(idempotencyKey ? { idempotencyKey } : {}),
     },
   };
 }
@@ -488,7 +560,8 @@ export function assertTenantBoundary(
   entities: CareerEntity[],
 ): void {
   if (
-    !tenantId?.trim() ||
+    !isNonEmptyString(tenantId) ||
+    !Array.isArray(entities) ||
     entities.some((entity) => !entity || entity.tenantId !== tenantId)
   ) {
     fail(CAREER_BOUNDARY_ERRORS.TENANT_MISMATCH);
@@ -508,8 +581,8 @@ export function assertTenantAccess(
     fail(CAREER_BOUNDARY_ERRORS.MISSING_REFERENCE);
   }
   if (
-    !actor?.userId?.trim() ||
-    !actor.tenantId ||
+    !isNonEmptyString(actor?.userId) ||
+    !isNonEmptyString(actor?.tenantId) ||
     actor.tenantId !== entity.tenantId
   ) {
     fail(CAREER_BOUNDARY_ERRORS.ACCESS_DENIED);
@@ -559,7 +632,22 @@ export function assertValidApplication(
   requireReference(candidate);
   requireReference(opportunity);
   assertContextOwnership('Application', application);
+  assertContextOwnership('Candidate', candidate);
+  assertContextOwnership('Opportunity', opportunity);
   if (
+    !hasTypedId(application.id, 'application') ||
+    !hasTypedId(candidate.id, 'candidate') ||
+    !hasTypedId(opportunity.id, 'opportunity') ||
+    !hasTypedId(application.candidateId, 'candidate') ||
+    !hasTypedId(application.opportunityId, 'opportunity') ||
+    !hasTypedId(application.employerId, 'employer') ||
+    !hasTypedId(opportunity.employerId, 'employer') ||
+    !isNonEmptyString(application.tenantId) ||
+    !hasKnownStatus(application.status, APPLICATION_TRANSITIONS) ||
+    !hasKnownStatus(candidate.status, CANDIDATE_TRANSITIONS) ||
+    !hasKnownStatus(opportunity.status, OPPORTUNITY_TRANSITIONS) ||
+    (application.answersRef !== undefined &&
+      !isOpaqueRef(application.answersRef)) ||
     application.candidateId !== candidate.id ||
     application.opportunityId !== opportunity.id ||
     application.employerId !== opportunity.employerId ||
@@ -594,6 +682,14 @@ export function assertNoDuplicateApplication(
   candidateId: CandidateId,
   opportunityId: OpportunityId,
 ): void {
+  if (
+    !Array.isArray(existing) ||
+    !hasTypedId(candidateId, 'candidate') ||
+    !hasTypedId(opportunityId, 'opportunity') ||
+    existing.some((application) => !application)
+  ) {
+    fail(CAREER_BOUNDARY_ERRORS.INVALID_APPLICATION);
+  }
   const duplicate = existing.some(
     (application) =>
       application.candidateId === candidateId &&
@@ -609,7 +705,15 @@ export function assertValidOffer(offer: Offer, application: Application): void {
   requireReference(offer);
   requireReference(application);
   assertContextOwnership('Offer', offer);
+  assertContextOwnership('Application', application);
   if (
+    !hasTypedId(offer.id, 'offer') ||
+    !hasTypedId(application.id, 'application') ||
+    !isNonEmptyString(offer.tenantId) ||
+    !hasKnownStatus(offer.status, OFFER_TRANSITIONS) ||
+    !hasKnownStatus(application.status, APPLICATION_TRANSITIONS) ||
+    (offer.termsRef !== undefined && !isOpaqueRef(offer.termsRef)) ||
+    (offer.expiresAt !== undefined && !isValidTimestamp(offer.expiresAt)) ||
     offer.applicationId !== application.id ||
     offer.candidateId !== application.candidateId ||
     offer.employerId !== application.employerId ||
@@ -636,9 +740,27 @@ export function assertValidPlacement(
   requireReference(offer);
   requireReference(application);
   assertContextOwnership('Placement', placement);
+  assertContextOwnership('Offer', offer);
+  assertContextOwnership('Application', application);
   if (
+    !hasTypedId(placement.id, 'placement') ||
+    !hasTypedId(offer.id, 'offer') ||
+    !hasTypedId(application.id, 'application') ||
+    !isNonEmptyString(placement.tenantId) ||
+    !hasKnownStatus(placement.status, PLACEMENT_TRANSITIONS) ||
+    !hasKnownStatus(offer.status, OFFER_TRANSITIONS) ||
+    !hasKnownStatus(application.status, APPLICATION_TRANSITIONS) ||
+    (placement.startsAt !== undefined &&
+      !isValidTimestamp(placement.startsAt)) ||
+    (placement.endsAt !== undefined && !isValidTimestamp(placement.endsAt)) ||
     placement.offerId !== offer.id ||
     placement.applicationId !== application.id ||
+    // The offer itself must belong to this application/candidate/employer/
+    // opportunity; matching ids on the placement alone do not prove it.
+    offer.applicationId !== application.id ||
+    offer.candidateId !== application.candidateId ||
+    offer.employerId !== application.employerId ||
+    offer.opportunityId !== application.opportunityId ||
     placement.candidateId !== application.candidateId ||
     placement.employerId !== application.employerId ||
     placement.opportunityId !== application.opportunityId ||
@@ -666,58 +788,108 @@ export function assertValidCredential(
   requireReference(credential);
   requireReference(candidate);
   assertContextOwnership('Credential', credential);
+  assertContextOwnership('Candidate', candidate);
   if (
+    !hasTypedId(credential.id, 'credential') ||
+    !hasTypedId(candidate.id, 'candidate') ||
+    !isNonEmptyString(credential.tenantId) ||
+    !isNonEmptyString(credential.issuerId) ||
+    !hasKnownStatus(credential.status, CREDENTIAL_TRANSITIONS) ||
+    !hasKnownStatus(candidate.status, CANDIDATE_TRANSITIONS) ||
     credential.candidateId !== candidate.id ||
     credential.tenantId !== candidate.tenantId
   ) {
     fail(CAREER_BOUNDARY_ERRORS.INVALID_CREDENTIAL);
   }
   // Evidence is an opaque reference only, never an inline document payload.
-  const evidenceRef = credential.evidenceRef?.trim() ?? '';
-  if (
-    !evidenceRef ||
-    /\s/.test(evidenceRef) ||
-    evidenceRef.toLowerCase().startsWith('data:')
-  ) {
+  if (!isOpaqueRef(credential.evidenceRef)) {
     fail(CAREER_BOUNDARY_ERRORS.INVALID_CREDENTIAL);
   }
   if (
-    credential.issuedAt &&
-    credential.expiresAt &&
-    Date.parse(credential.expiresAt) <= Date.parse(credential.issuedAt)
+    (credential.issuedAt !== undefined &&
+      !isValidTimestamp(credential.issuedAt)) ||
+    (credential.expiresAt !== undefined &&
+      !isValidTimestamp(credential.expiresAt)) ||
+    (credential.issuedAt &&
+      credential.expiresAt &&
+      Date.parse(credential.expiresAt) <= Date.parse(credential.issuedAt))
   ) {
     fail(CAREER_BOUNDARY_ERRORS.INVALID_CREDENTIAL);
   }
 }
 
 function normalizeKey(key: string): string {
-  return key.toLowerCase().replace(/[^a-z0-9]/g, '');
+  return key
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
 }
 
-function scanKeys(
-  value: unknown,
-  denied: Set<string>,
-  code: string,
-  seen: Set<object>,
-): void {
-  if (!value || typeof value !== 'object') {
-    return;
+/** CamelCase / snake_case / kebab-case tokens, diacritics stripped. */
+function keyTokens(key: string): string[] {
+  return key
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+}
+
+function isDeniedKey(key: string, denied: Set<string>): boolean {
+  if (denied.has(normalizeKey(key))) {
+    return true;
   }
-  if (seen.has(value)) {
-    return;
-  }
-  seen.add(value);
-  if (Array.isArray(value)) {
-    value.forEach((item) => scanKeys(item, denied, code, seen));
-    return;
-  }
-  for (const [key, nested] of Object.entries(
-    value as Record<string, unknown>,
-  )) {
-    if (denied.has(normalizeKey(key))) {
-      fail(code);
+  // Compound spellings (candidateRace, resumeUrl, answersRef, termsRef)
+  // carry the denied attribute as a token.
+  return keyTokens(key).some((token) => denied.has(token));
+}
+
+function scanKeys(value: unknown, denied: Set<string>, code: string): void {
+  // Iterative walk: deeply nested input must fail with the stable code or
+  // pass, never overflow the stack. Map/Set entries and symbol keys are
+  // scanned too; cyclic graphs terminate via `seen`.
+  const seen = new Set<object>();
+  const stack: unknown[] = [value];
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (!current || typeof current !== 'object' || seen.has(current)) {
+      continue;
     }
-    scanKeys(nested, denied, code, seen);
+    seen.add(current);
+    if (current instanceof Map) {
+      for (const [key, nested] of current.entries()) {
+        if (typeof key === 'string' && isDeniedKey(key, denied)) {
+          fail(code);
+        }
+        stack.push(key, nested);
+      }
+      continue;
+    }
+    if (current instanceof Set) {
+      for (const nested of current.values()) {
+        stack.push(nested);
+      }
+      continue;
+    }
+    if (Array.isArray(current)) {
+      stack.push(...(current as unknown[]));
+      continue;
+    }
+    for (const key of Object.keys(current)) {
+      if (isDeniedKey(key, denied)) {
+        fail(code);
+      }
+      stack.push((current as Record<string, unknown>)[key]);
+    }
+    for (const symbol of Object.getOwnPropertySymbols(current)) {
+      if (symbol.description && isDeniedKey(symbol.description, denied)) {
+        fail(code);
+      }
+      stack.push((current as Record<symbol, unknown>)[symbol]);
+    }
   }
 }
 
@@ -725,7 +897,7 @@ function scanKeys(
  * Protected attributes must never enter ranking or screening inputs, at any
  * nesting level and under any casing/separator spelling.
  */
-export const PROTECTED_ATTRIBUTE_KEYS = [
+export const PROTECTED_ATTRIBUTE_KEYS = deepFreeze([
   'race',
   'ethnicity',
   'gender',
@@ -745,14 +917,22 @@ export const PROTECTED_ATTRIBUTE_KEYS = [
   'nationalOrigin',
   'citizenshipStatus',
   'geneticInformation',
-] as const;
+  'dob',
+  'birthDate',
+  'genderIdentity',
+  'ethnicGroup',
+  'religiousAffiliation',
+  'disabilities',
+  'disabilityStatus',
+  'health',
+  'veteranStatus',
+] as const);
 
 export function assertNoProtectedAttributes(input: unknown): void {
   scanKeys(
     input,
     new Set(PROTECTED_ATTRIBUTE_KEYS.map(normalizeKey)),
     CAREER_BOUNDARY_ERRORS.PROTECTED_ATTRIBUTE,
-    new Set(),
   );
 }
 
@@ -760,7 +940,7 @@ export function assertNoProtectedAttributes(input: unknown): void {
  * Integration events and log lines carry ids, tenant, status and version
  * only. Private career payloads must never cross a context boundary.
  */
-export const PRIVATE_PAYLOAD_KEYS = [
+export const PRIVATE_PAYLOAD_KEYS = deepFreeze([
   'resume',
   'resumeText',
   'cv',
@@ -778,13 +958,22 @@ export const PRIVATE_PAYLOAD_KEYS = [
   'terms',
   'evidence',
   'documentPayload',
-] as const;
+  'answer',
+  'interviewNote',
+  'salary',
+  'compensation',
+  'passportNumber',
+  'nationalId',
+  'bankStatement',
+  'answersRef',
+  'termsRef',
+  'evidenceRef',
+] as const);
 
 export function assertPublicEventSafe(payload: unknown): void {
   scanKeys(
     payload,
     new Set(PRIVATE_PAYLOAD_KEYS.map(normalizeKey)),
     CAREER_BOUNDARY_ERRORS.PRIVATE_PAYLOAD,
-    new Set(),
   );
 }
