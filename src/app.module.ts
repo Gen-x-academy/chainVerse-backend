@@ -130,6 +130,8 @@ import { ReviewOutcomesModule } from './review-outcomes/review-outcomes.module';
 import { ProjectWorkspaceModule } from './project-workspace/project-workspace.module';
 // Work Breakdown Structures (CAPSTONE-058)
 import { WorkBreakdownModule } from './work-breakdown/work-breakdown.module';
+// Project teams (CAPSTONE-041/042/043/044)
+import { ProjectTeamsModule } from './project-teams/project-teams.module';
 // Proposal questions (CAPSTONE-035), evidence (CAPSTONE-036), eligibility (CAPSTONE-037)
 import { ProposalQuestionsModule } from './proposal-questions/proposal-questions.module';
 import { ProposalEvidenceModule } from './proposal-evidence/proposal-evidence.module';
@@ -303,6 +305,7 @@ import { CareerWorkspaceModule } from './career-workspace/career-workspace.modul
     MentorshipOperationsModule,
     ProjectWorkspaceModule,
     WorkBreakdownModule,
+    ProjectTeamsModule,
     ProposalQuestionsModule,
     ProposalEvidenceModule,
     ProposalEligibilityModule,
