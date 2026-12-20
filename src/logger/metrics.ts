@@ -97,6 +97,46 @@ export const queueLength = new client.Gauge({
   registers: [register],
 });
 
+// Project charter metrics (CAPSTONE-049)
+export const charterCreatedTotal = new client.Counter({
+  name: 'alian_structure_charter_created_total',
+  help: 'Total number of project charters created',
+  labelNames: ['status'],
+  registers: [register],
+});
+
+export const charterTransitionTotal = new client.Counter({
+  name: 'alian_structure_charter_transition_total',
+  help: 'Total number of project charter lifecycle transitions',
+  labelNames: ['from_status', 'to_status', 'outcome'],
+  registers: [register],
+});
+
+export const charterValidationFailureTotal = new client.Counter({
+  name: 'alian_structure_charter_validation_failure_total',
+  help: 'Total number of project charter validation failures',
+  labelNames: ['field', 'reason'],
+  registers: [register],
+});
+
+export const charterIdempotencyReplayTotal = new client.Counter({
+  name: 'alian_structure_charter_idempotency_replay_total',
+  help: 'Total number of project charter idempotent replay responses',
+  labelNames: ['operation'],
+  registers: [register],
+});
+
+export const charterConcurrencyConflictTotal = new client.Counter({
+  name: 'alian_structure_charter_concurrency_conflict_total',
+  help: 'Total number of project charter concurrency conflicts',
+  labelNames: ['operation'],
+  registers: [register],
+});
+
+export const charterOperationDuration = new client.Histogram({
+  name: 'alian_structure_charter_operation_duration_seconds',
+  help: 'Duration of project charter operations in seconds',
+  labelNames: ['operation', 'status'],
 // Team rematching workflow metrics (CAPSTONE-048)
 export const rematchTransitionTotal = new client.Counter({
   name: 'alian_structure_rematch_transition_total',

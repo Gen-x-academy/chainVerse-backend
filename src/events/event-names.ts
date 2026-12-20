@@ -110,6 +110,21 @@ export const DomainEvents = {
   /** Fired after a library item is returned and a receipt is created. */
   LIBRARY_RETURN_RECEIPT_CREATED: 'library.return.receipt_created',
 
+  /** Fired after a project charter is created (CAPSTONE-049). */
+  PROJECT_CHARTER_CREATED: 'project-charter.created',
+
+  /** Fired after a project charter is updated (CAPSTONE-049). */
+  PROJECT_CHARTER_UPDATED: 'project-charter.updated',
+
+  /** Fired after a project charter lifecycle transition commits (CAPSTONE-049). */
+  PROJECT_CHARTER_TRANSITIONED: 'project-charter.transitioned',
+
+  /** Fired after a participant accepts a charter term version (CAPSTONE-049). */
+  PROJECT_CHARTER_TERMS_ACCEPTED: 'project-charter.terms-accepted',
+
+  /** Fired when charter validation fails; payloads carry codes only, never private content (CAPSTONE-049). */
+  PROJECT_CHARTER_VALIDATION_FAILED: 'project-charter.validation-failed',
+
   /** Fired when a team rematch request is submitted (CAPSTONE-048). */
   TEAM_REMATCH_REQUESTED: 'team.rematch.requested',
 
