@@ -222,6 +222,36 @@ describe('career access matrix (CAREER-002)', () => {
     ).toMatchObject({ allowed: false, code: 'CAREER_SELF_ACTION_DENIED' });
   });
 
+  it('denies self-action permissions when the resource owner is omitted', () => {
+    // Without ownerId, self-action cannot be ruled out — deny, never
+    // trust the caller remembered to check.
+    for (const context of [
+      {
+        role: 'hiring-manager',
+        permission: 'application:decide',
+        actorId: 'user-hm-1',
+        tenantId: TENANT_A,
+        resourceTenantId: TENANT_A,
+      },
+      {
+        role: 'finance-staff',
+        permission: 'finance:release',
+        actorId: 'user-finance-1',
+      },
+      {
+        role: 'interviewer',
+        permission: 'interview:score',
+        actorId: 'user-interviewer-1',
+        assignedUserIds: ['user-interviewer-1'],
+      },
+    ] as const) {
+      expect(authorizeCareerAction(context)).toMatchObject({
+        allowed: false,
+        code: 'CAREER_CONTEXT_REQUIRED',
+      });
+    }
+  });
+
   it('rejects stale versions so retries cannot force-write', () => {
     const base = {
       role: 'hiring-manager',
@@ -343,6 +373,54 @@ describe('career access matrix (CAREER-002)', () => {
     expect(JSON.stringify(redacted)).not.toContain('private');
   });
 
+  it('strips protected/private keys from class instances, maps, and variants', () => {
+    class Profile {
+      gender = 'x';
+      dob = '2000-01-01';
+      headline = 'dev';
+    }
+    const { inputs } = sanitizeCareerRankingInputs({
+      profile: new Profile(),
+      extra: new Map<string, unknown>([
+        ['citizenship', 'y'],
+        ['skills', ['typescript']],
+      ]),
+      ｇｅｎｄｅｒ: 'x',
+    });
+    expect(JSON.stringify(inputs)).not.toContain('2000-01-01');
+    expect(inputs).toEqual({
+      profile: { headline: 'dev' },
+      extra: { skills: ['typescript'] },
+    });
+    const redacted = redactCareerPrivatePayload({
+      authToken: 's1',
+      apiKey: 's2',
+      resumeUrl: 's3',
+      coverLetter: 's4',
+      ssn: 's5',
+      status: 'submitted',
+    });
+    expect(redacted).toEqual({ status: 'submitted' });
+  });
+
+  it('survives circular payloads and __proto__ keys without pollution', () => {
+    const circular: Record<string, unknown> = { status: 'ok' };
+    circular.self = circular;
+    expect(redactCareerPrivatePayload(circular)).toEqual({
+      status: 'ok',
+      self: undefined,
+    });
+    const payload = JSON.parse(
+      '{"__proto__":{"polluted":true},"status":"ok"}',
+    ) as Record<string, unknown>;
+    const out = redactCareerPrivatePayload(payload);
+    expect(out).toEqual({ status: 'ok' });
+    expect(
+      (Object.getPrototypeOf(out) as Record<string, unknown>).polluted,
+    ).toBeUndefined();
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
   it('builds audit metadata with actor, reason, time, and version only', () => {
     const decision = authorizeCareerAction({
       role: 'moderator',
@@ -441,5 +519,19 @@ describe('CareerPermissionGuard', () => {
         params: {},
       }),
     ).toThrow(ForbiddenException);
+  });
+
+  it('does not accept a caller-supplied header or param as tenant boundary', () => {
+    expect(
+      guardFor('application:review', {
+        user: { sub: RECRUITER, careerRole: 'recruiter' },
+        headers: { 'x-tenant-id': TENANT_B },
+        params: { organizationId: TENANT_B },
+      }),
+    ).toThrow(ForbiddenException);
+  });
+
+  it('denies instead of crashing when the request is missing', () => {
+    expect(guardFor('job:read', undefined)).toThrow(ForbiddenException);
   });
 });

@@ -13,35 +13,35 @@ actor's organization only), **platform** (the named function only), or
 **public** (published, public-safe resources). Absence from the table
 means denied — including for administrators.
 
-| Permission | Student | Alumni | Career coach | Recruiter | Hiring manager | Interviewer | Employer | Moderator | Finance staff | Administrator |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `profile:read` | own | own | assigned | tenant | tenant | assigned | — | platform | — | platform |
-| `profile:update` / `profile:publish` | own | own | — | — | — | — | — | — | — | — |
-| `application:create` / `application:withdraw` | own | own | — | — | — | — | — | — | — | — |
-| `application:read` | own | own | assigned | tenant | tenant | assigned | tenant | platform | — | — |
-| `application:review` | — | — | — | tenant | tenant | — | — | — | — | — |
-| `application:decide` | — | — | — | — | tenant | — | — | — | — | — |
-| `job:create` | — | — | — | tenant | — | — | tenant | — | — | — |
-| `job:read` | public | public | public | public | public | public | public | public | — | public |
-| `job:update` | — | — | — | tenant | tenant | — | tenant | — | — | — |
-| `job:publish` / `job:archive` | — | — | — | — | tenant | — | tenant | — | — | — |
-| `candidate:search` / `candidate:rank` | — | — | — | tenant | tenant | — | — | — | — | — |
-| `interview:schedule` | — | — | — | tenant | tenant | — | — | — | — | — |
-| `interview:read` | own | own | assigned | tenant | tenant | assigned | — | — | — | — |
-| `interview:score` | — | — | — | — | tenant | assigned | — | — | — | — |
-| `offer:create` | — | — | — | tenant | tenant | — | — | — | — | — |
-| `offer:approve` | — | — | — | — | tenant | — | — | — | — | — |
-| `coaching:read` | own | own + assigned | assigned | — | — | — | — | — | — | — |
-| `coaching:write` | — | assigned | assigned | — | — | — | — | — | — | — |
-| `employer:manage` | — | — | — | — | — | — | tenant | — | — | — |
-| `employer:verify` | — | — | — | — | — | — | — | — | — | platform |
-| `moderation:read` / `moderation:act` | — | — | — | — | — | — | — | platform | — | read |
-| `finance:read` | — | — | — | — | — | — | tenant | — | platform | — |
-| `finance:approve` / `finance:release` | — | — | — | — | — | — | — | — | platform | — |
-| `taxonomy:manage` | — | — | — | — | — | — | — | — | — | platform |
-| `role:assign` | — | — | — | — | — | — | — | — | — | platform |
-| `audit:read` | — | — | — | — | — | — | — | platform | platform | platform |
-| `report:read` | own | own | assigned | tenant | tenant | — | tenant | — | platform | platform |
+| Permission                                    | Student | Alumni         | Career coach | Recruiter | Hiring manager | Interviewer | Employer | Moderator | Finance staff | Administrator |
+| --------------------------------------------- | ------- | -------------- | ------------ | --------- | -------------- | ----------- | -------- | --------- | ------------- | ------------- |
+| `profile:read`                                | own     | own            | assigned     | tenant    | tenant         | assigned    | —        | platform  | —             | platform      |
+| `profile:update` / `profile:publish`          | own     | own            | —            | —         | —              | —           | —        | —         | —             | —             |
+| `application:create` / `application:withdraw` | own     | own            | —            | —         | —              | —           | —        | —         | —             | —             |
+| `application:read`                            | own     | own            | assigned     | tenant    | tenant         | assigned    | tenant   | platform  | —             | —             |
+| `application:review`                          | —       | —              | —            | tenant    | tenant         | —           | —        | —         | —             | —             |
+| `application:decide`                          | —       | —              | —            | —         | tenant         | —           | —        | —         | —             | —             |
+| `job:create`                                  | —       | —              | —            | tenant    | —              | —           | tenant   | —         | —             | —             |
+| `job:read`                                    | public  | public         | public       | public    | public         | public      | public   | public    | —             | public        |
+| `job:update`                                  | —       | —              | —            | tenant    | tenant         | —           | tenant   | —         | —             | —             |
+| `job:publish` / `job:archive`                 | —       | —              | —            | —         | tenant         | —           | tenant   | —         | —             | —             |
+| `candidate:search` / `candidate:rank`         | —       | —              | —            | tenant    | tenant         | —           | —        | —         | —             | —             |
+| `interview:schedule`                          | —       | —              | —            | tenant    | tenant         | —           | —        | —         | —             | —             |
+| `interview:read`                              | own     | own            | assigned     | tenant    | tenant         | assigned    | —        | —         | —             | —             |
+| `interview:score`                             | —       | —              | —            | —         | tenant         | assigned    | —        | —         | —             | —             |
+| `offer:create`                                | —       | —              | —            | tenant    | tenant         | —           | —        | —         | —             | —             |
+| `offer:approve`                               | —       | —              | —            | —         | tenant         | —           | —        | —         | —             | —             |
+| `coaching:read`                               | own     | own + assigned | assigned     | —         | —              | —           | —        | —         | —             | —             |
+| `coaching:write`                              | —       | assigned       | assigned     | —         | —              | —           | —        | —         | —             | —             |
+| `employer:manage`                             | —       | —              | —            | —         | —              | —           | tenant   | —         | —             | —             |
+| `employer:verify`                             | —       | —              | —            | —         | —              | —           | —        | —         | —             | platform      |
+| `moderation:read` / `moderation:act`          | —       | —              | —            | —         | —              | —           | —        | platform  | —             | read          |
+| `finance:read`                                | —       | —              | —            | —         | —              | —           | tenant   | —         | platform      | —             |
+| `finance:approve` / `finance:release`         | —       | —              | —            | —         | —              | —           | —        | —         | platform      | —             |
+| `taxonomy:manage`                             | —       | —              | —            | —         | —              | —           | —        | —         | —             | platform      |
+| `role:assign`                                 | —       | —              | —            | —         | —              | —           | —        | —         | —             | platform      |
+| `audit:read`                                  | —       | —              | —            | —         | —              | —           | —        | platform  | platform      | platform      |
+| `report:read`                                 | own     | own            | assigned     | tenant    | tenant         | —           | tenant   | —         | platform      | platform      |
 
 An administrator is **not** implicitly authorized to decide
 applications, rank candidates, score interviews, approve offers, or
@@ -68,6 +68,11 @@ can read for a report but cannot decide, rank, or touch finance.
   scores their own interview, approves their own offer, or
   approves/releases their own finance claim
   (`CAREER_SELF_ACTION_DENIED`), whatever other role they hold.
+  `ownerId` is required context for those permissions: omitting it
+  denies (`CAREER_CONTEXT_REQUIRED`) because self-action cannot be
+  ruled out. The guard's tenant boundary likewise comes only from
+  the authenticated principal's tenant claim — never from headers or
+  route params, which are caller-controlled.
 - **Stale writes.** Passing `expectedVersion` that differs from the
   resource version is rejected (`CAREER_STALE_VERSION`). Reload and
   re-authorize; never force-write. Combined with the existing

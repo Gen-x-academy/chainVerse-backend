@@ -33,8 +33,6 @@ type CareerGuardRequest = {
     tenantId?: unknown;
     organizationId?: unknown;
   };
-  headers?: Record<string, unknown>;
-  params?: Record<string, unknown>;
 };
 
 function deny(code: string, message: string): never {
@@ -69,7 +67,8 @@ export class CareerPermissionGuard implements CanActivate {
       );
     }
 
-    const request = context.switchToHttp().getRequest<CareerGuardRequest>();
+    const request =
+      context.switchToHttp().getRequest<CareerGuardRequest>() ?? {};
     const user = request.user ?? {};
     const actorId = user.sub ?? user.id;
     if (typeof actorId !== 'string' || actorId.trim().length === 0) {
@@ -92,11 +91,10 @@ export class CareerPermissionGuard implements CanActivate {
     }
 
     if (grants.every((entry) => entry.scope === 'tenant')) {
-      const tenantId =
-        user.tenantId ??
-        user.organizationId ??
-        request.headers?.['x-tenant-id'] ??
-        request.params?.organizationId;
+      // Only the authenticated principal's own tenant claim counts.
+      // Headers and route params are caller-controlled: accepting them
+      // would let any actor assert a tenant boundary into existence.
+      const tenantId = user.tenantId ?? user.organizationId;
       if (typeof tenantId !== 'string' || tenantId.trim().length === 0) {
         deny(
           CAREER_ACCESS_ERRORS.CONTEXT_REQUIRED,

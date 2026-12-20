@@ -17,7 +17,7 @@
 
 export const CAREER_PERMISSION_MATRIX_VERSION = 1;
 
-export const CAREER_ROLES = [
+export const CAREER_ROLES = Object.freeze([
   'student',
   'alumni',
   'career-coach',
@@ -28,11 +28,11 @@ export const CAREER_ROLES = [
   'moderator',
   'finance-staff',
   'administrator',
-] as const;
+] as const);
 
 export type CareerRole = (typeof CAREER_ROLES)[number];
 
-export const CAREER_PERMISSIONS = [
+export const CAREER_PERMISSIONS = Object.freeze([
   'profile:read',
   'profile:update',
   'profile:publish',
@@ -66,7 +66,7 @@ export const CAREER_PERMISSIONS = [
   'role:assign',
   'audit:read',
   'report:read',
-] as const;
+] as const);
 
 export type CareerPermission = (typeof CAREER_PERMISSIONS)[number];
 
@@ -79,13 +79,13 @@ export type CareerPermission = (typeof CAREER_PERMISSIONS)[number];
  * - `platform`: platform-wide, for the named function only.
  * - `public`: published, public-safe resources.
  */
-export const CAREER_PERMISSION_SCOPES = [
+export const CAREER_PERMISSION_SCOPES = Object.freeze([
   'own',
   'assigned',
   'tenant',
   'platform',
   'public',
-] as const;
+] as const);
 
 export type CareerPermissionScope = (typeof CAREER_PERMISSION_SCOPES)[number];
 
@@ -432,9 +432,11 @@ export function authorizeCareerAction(
 
   // Separation of duties: nobody decides, scores, approves, or releases
   // their own application, interview, offer, or finance claim — whatever
-  // role they also hold.
+  // role they also hold. The resource owner is required context here:
+  // without it self-action cannot be ruled out, so deny rather than
+  // trust the caller remembered to check.
   if (SELF_ACTION_PERMISSIONS.has(permission)) {
-    if (context.ownerId !== undefined && !isNonEmptyString(context.ownerId)) {
+    if (!isNonEmptyString(context.ownerId)) {
       return decision(
         false,
         CAREER_ACCESS_ERRORS.CONTEXT_REQUIRED,
@@ -525,13 +527,13 @@ export function assertCareerPermission(
  * expired are terminal — a new assignment must be created, so history
  * (actor, reason, time, version) is never rewritten.
  */
-export const CAREER_ROLE_ASSIGNMENT_STATES = [
+export const CAREER_ROLE_ASSIGNMENT_STATES = Object.freeze([
   'invited',
   'active',
   'suspended',
   'revoked',
   'expired',
-] as const;
+] as const);
 
 export type CareerRoleAssignmentState =
   (typeof CAREER_ROLE_ASSIGNMENT_STATES)[number];
@@ -578,60 +580,111 @@ export function assertCareerRoleAssignmentTransition(input: {
  * Attributes that must never feed candidate ranking or screening.
  * Matching is case-insensitive and recursive over plain objects/arrays.
  */
-export const CAREER_PROTECTED_ATTRIBUTES = [
+export const CAREER_PROTECTED_ATTRIBUTES = Object.freeze([
   'age',
   'dateofbirth',
+  'dob',
+  'birthdate',
   'gender',
   'sex',
   'race',
   'ethnicity',
   'nationality',
+  'citizenship',
   'religion',
   'disability',
+  'accommodation',
   'accommodations',
   'healthstatus',
   'maritalstatus',
+  'familystatus',
   'pregnancy',
   'sexualorientation',
   'politicalaffiliation',
   'veteranstatus',
   'geneticinformation',
-] as const;
+  'criminalrecord',
+] as const);
 
 const PROTECTED_ATTRIBUTE_SET: ReadonlySet<string> = new Set(
   CAREER_PROTECTED_ATTRIBUTES,
 );
 
 function normalizeKey(key: string): string {
-  return key.toLowerCase().replace(/[^a-z0-9]/g, '');
+  // NFKD folds full-width and accented spellings (ｇｅｎｄｅｒ, géndér)
+  // onto their ASCII form so variant keys cannot slip past the lists.
+  return key
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
 }
+
+const UNSAFE_KEYS: ReadonlySet<string> = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+]);
 
 function stripKeys(
   value: unknown,
   blocked: ReadonlySet<string>,
   removed: Set<string>,
+  seen: WeakSet<object> = new WeakSet(),
 ): unknown {
-  if (Array.isArray(value)) {
-    return value.map((entry) => stripKeys(entry, blocked, removed));
+  if (value === null || typeof value !== 'object') {
+    return value;
   }
-  if (value !== null && typeof value === 'object') {
-    const prototype: unknown = Object.getPrototypeOf(value);
-    if (prototype !== Object.prototype && prototype !== null) {
-      return value;
-    }
+  if (value instanceof Date) {
+    return value;
+  }
+  if (seen.has(value)) {
+    // Circular reference: drop it instead of recursing until the
+    // stack blows — a log/ranking payload must never crash the caller.
+    return undefined;
+  }
+  seen.add(value);
+  if (Array.isArray(value)) {
+    return value.map((entry) => stripKeys(entry, blocked, removed, seen));
+  }
+  if (value instanceof Map) {
     const result: Record<string, unknown> = {};
-    for (const [key, entry] of Object.entries(
-      value as Record<string, unknown>,
-    )) {
+    for (const [key, entry] of value.entries()) {
+      if (typeof key !== 'string' || UNSAFE_KEYS.has(key)) {
+        continue;
+      }
       if (blocked.has(normalizeKey(key))) {
         removed.add(key);
         continue;
       }
-      result[key] = stripKeys(entry, blocked, removed);
+      result[key] = stripKeys(entry, blocked, removed, seen);
     }
     return result;
   }
-  return value;
+  if (value instanceof Set) {
+    return [...value].map((entry) => stripKeys(entry, blocked, removed, seen));
+  }
+  // Plain objects and class instances alike: copy own enumerable
+  // entries, dropping blocked keys. Returning a class instance as-is
+  // would leak its protected/private fields untouched.
+  const result: Record<string, unknown> = {};
+  for (const key of Object.keys(value)) {
+    if (UNSAFE_KEYS.has(key)) {
+      continue;
+    }
+    if (blocked.has(normalizeKey(key))) {
+      removed.add(key);
+      continue;
+    }
+    let entry: unknown;
+    try {
+      entry = (value as Record<string, unknown>)[key];
+    } catch {
+      continue; // a throwing getter fails closed: drop the key
+    }
+    result[key] = stripKeys(entry, blocked, removed, seen);
+  }
+  return result;
 }
 
 /**
@@ -652,23 +705,45 @@ export function sanitizeCareerRankingInputs<T>(input: T): {
 }
 
 /** Keys whose values must never enter logs or public events. */
-export const CAREER_PRIVATE_PAYLOAD_KEYS = [
+export const CAREER_PRIVATE_PAYLOAD_KEYS = Object.freeze([
   'resume',
   'resumetext',
+  'resumeurl',
+  'resumefile',
+  'coverletter',
   'applicationanswers',
   'answers',
+  'answer',
   'identityevidence',
   'identitydocument',
+  'identitydocuments',
+  'passport',
+  'passportnumber',
+  'ssn',
+  'nin',
+  'accommodation',
   'accommodations',
+  'interviewnote',
   'interviewnotes',
+  'financialdocument',
   'financialdocuments',
   'bankdetails',
+  'salary',
+  'compensation',
+  'medicalrecords',
+  'diagnosis',
+  'email',
+  'phone',
+  'phonenumber',
   'password',
   'token',
+  'authtoken',
   'accesstoken',
   'refreshtoken',
+  'apikey',
+  'privatekey',
   'secret',
-] as const;
+] as const);
 
 const PRIVATE_PAYLOAD_KEY_SET: ReadonlySet<string> = new Set(
   CAREER_PRIVATE_PAYLOAD_KEYS,
