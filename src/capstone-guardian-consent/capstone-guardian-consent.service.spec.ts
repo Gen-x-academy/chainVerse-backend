@@ -422,6 +422,166 @@ describe('CapstoneGuardianConsentService (CAPSTONE-051)', () => {
     ).toBe(GuardianConsentStanding.CURRENT);
   });
 
+  it('assertConsent passes for a scope that is not required', async () => {
+    const { service } = build();
+    const { relationship } = await seed(service);
+    await service.grantConsent(guardian, tenant, {
+      ...grantDto(relationship.id),
+      scopes: [CapstoneConsentScope.PROJECT_PARTICIPATION],
+    });
+    expect(() =>
+      service.assertConsent(
+        tenant,
+        'project-1',
+        'student-1',
+        CapstoneConsentScope.MEDIA_RECORDING,
+      ),
+    ).not.toThrow();
+  });
+
+  it('padded identifiers cannot bypass assertConsent', async () => {
+    const { service } = build();
+    await seed(service);
+    expect(() =>
+      service.assertConsent(
+        ` ${tenant} `,
+        ' project-1 ',
+        ' student-1 ',
+        CapstoneConsentScope.PROJECT_PARTICIPATION,
+      ),
+    ).toThrow(/Guardian consent is required/);
+  });
+
+  it('partial grants from the same guardian accumulate instead of superseding', async () => {
+    const { service } = build();
+    const { relationship } = await seed(service);
+    await service.grantConsent(guardian, tenant, {
+      ...grantDto(relationship.id),
+      scopes: [CapstoneConsentScope.PROJECT_PARTICIPATION],
+    });
+    await service.grantConsent(guardian, tenant, {
+      ...grantDto(relationship.id, 'grant-000009'),
+      scopes: [CapstoneConsentScope.DATA_PROCESSING],
+    });
+    expect(
+      service.getStanding(admin, tenant, 'project-1', 'student-1').standing,
+    ).toBe(GuardianConsentStanding.CURRENT);
+  });
+
+  it('standing stops being compliant when relationship verification expires', async () => {
+    jest.useFakeTimers({ doNotFake: ['setTimeout'] });
+    try {
+      jest.setSystemTime(new Date('2026-12-20T00:00:00Z'));
+      const { service } = build();
+      await service.recordRequirement(admin, tenant, {
+        idempotencyKey: 'req-00000009',
+        projectId: 'project-1',
+        participantId: 'student-1',
+        basis: GuardianConsentBasis.MINOR_PARTICIPANT,
+        requiredScopes: [CapstoneConsentScope.PROJECT_PARTICIPATION],
+        materialVersion: 1,
+        materialHash: hash1,
+      });
+      const relationship = await service.recordRelationship(admin, tenant, {
+        idempotencyKey: 'rel-00000009',
+        participantId: 'student-1',
+        guardianId: 'guardian-1',
+        relationship: GuardianRelationshipKind.LEGAL_GUARDIAN,
+        verifiedRelationshipRef: 'provider:ref-789',
+        verificationStatus: RelationshipVerificationStatus.VERIFIED,
+        verificationExpiresAt: '2027-01-10T00:00:00Z',
+      });
+      await service.grantConsent(guardian, tenant, {
+        ...grantDto(relationship.id),
+        scopes: [CapstoneConsentScope.PROJECT_PARTICIPATION],
+        expiresAt: '2027-06-20T00:00:00Z',
+      });
+      jest.setSystemTime(new Date('2027-02-01T00:00:00Z'));
+      const standing = service.getStanding(
+        admin,
+        tenant,
+        'project-1',
+        'student-1',
+      );
+      expect(standing.compliant).toBe(false);
+      expect(() =>
+        service.assertConsent(
+          tenant,
+          'project-1',
+          'student-1',
+          CapstoneConsentScope.PROJECT_PARTICIPATION,
+        ),
+      ).toThrow(/Guardian consent is required/);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('a tutor cannot read any participant standing', async () => {
+    const { service } = build();
+    await seed(service);
+    expect(() =>
+      service.getStanding(
+        { actorId: 'tutor-1', tenantId: tenant, roles: ['tutor'] },
+        tenant,
+        'project-1',
+        'student-1',
+      ),
+    ).toThrow(/access denied/);
+  });
+
+  it('expiry boundary: exactly 366 days allowed, beyond rejected', async () => {
+    jest.useFakeTimers({ doNotFake: ['setTimeout'] });
+    try {
+      jest.setSystemTime(new Date('2026-12-20T00:00:00Z'));
+      const { service } = build();
+      const { relationship } = await seed(service);
+      const ok = await service.grantConsent(guardian, tenant, {
+        ...grantDto(relationship.id),
+        expiresAt: new Date(Date.now() + 366 * 86_400_000).toISOString(),
+      });
+      expect(ok.status).toBe('granted');
+      await expect(
+        service.grantConsent(guardian, tenant, {
+          ...grantDto(relationship.id, 'grant-000010'),
+          expiresAt: new Date(
+            Date.now() + 366 * 86_400_000 + 1000,
+          ).toISOString(),
+        }),
+      ).rejects.toThrow(/366 days/);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('cross-tenant reads miss and revoking a superseded consent is rejected', async () => {
+    const { service } = build();
+    const { relationship } = await seed(service);
+    const first = await service.grantConsent(
+      guardian,
+      tenant,
+      grantDto(relationship.id),
+    );
+    const otherAdmin = { ...admin, tenantId: 'tenant-b' };
+    expect(() => service.getConsent(otherAdmin, 'tenant-b', first.id)).toThrow(
+      /not found/,
+    );
+    expect(() =>
+      service.getRelationship(otherAdmin, 'tenant-b', relationship.id),
+    ).toThrow(/not found/);
+    // A fuller re-grant supersedes the first; revoking the dead record fails.
+    await service.grantConsent(guardian, tenant, {
+      ...grantDto(relationship.id, 'grant-000011'),
+      expiresAt: new Date(Date.now() + 120 * 86_400_000).toISOString(),
+    });
+    await expect(
+      service.revokeConsent(guardian, tenant, first.id, {
+        idempotencyKey: 'rev-00000009',
+        reason: ConsentRevocationReason.GUARDIAN_REQUEST,
+      }),
+    ).rejects.toThrow(/Cannot revoke/);
+  });
+
   it('relationship ref is hidden from the participant view', async () => {
     const { service } = build();
     const { relationship } = await seed(service);

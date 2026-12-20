@@ -20,7 +20,10 @@ annotations (`ApiTags('Capstone Guardian Consent')`, bearer auth).
 3. **Grant** — the guardian (or an admin/moderator recording the
    attestation) grants a subset of the required scopes against the current
    material version/hash, with an expiry at most 366 days ahead. A new
-   grant supersedes prior live grants; history is append-only.
+   grant supersedes prior live grants from the same guardian that it fully
+   covers; partial grants accumulate scope by scope. History is append-only.
+   A grant also stops being compliant once the relationship verification
+   lapses, even before the consent itself expires.
 4. **Expiry / revocation** — expiry is evaluated lazily on read; revocation
    is terminal and reason-coded (`guardian_request`, `relationship_ended`,
    `safeguarding_concern`, `administrative`), never free text.

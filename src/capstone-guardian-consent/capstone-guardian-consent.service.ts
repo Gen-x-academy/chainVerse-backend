@@ -404,8 +404,13 @@ export class CapstoneGuardianConsentService {
           version: 1,
         };
         this.repository.putConsent(record);
+        // Supersede only prior grants this decision fully covers, so
+        // partial grants from the same guardian accumulate scope by scope
+        // instead of silently dropping earlier scopes.
         for (const prior of existing.filter(
-          (c) => c.guardianId === relationship.guardianId,
+          (c) =>
+            c.guardianId === relationship.guardianId &&
+            c.scopes.every((scope) => scopes.includes(scope)),
         )) {
           this.repository.putConsent({
             ...prior,
@@ -518,11 +523,7 @@ export class CapstoneGuardianConsentService {
     participantId: string,
   ): GuardianConsentStandingView {
     const actor = this.assertActor(actorInput, tenantId);
-    if (
-      actor.actorId !== participantId &&
-      !this.isAdmin(actor) &&
-      !actor.roles.includes('tutor')
-    ) {
+    if (actor.actorId !== participantId && !this.isAdmin(actor)) {
       throw new ForbiddenDomainException(
         'Guardian consent access denied',
         ErrorCode.AUTH_INSUFFICIENT_PERMISSIONS,
@@ -545,6 +546,7 @@ export class CapstoneGuardianConsentService {
     const standing = this.computeStanding(tenantId, projectId, participantId);
     if (
       standing.standing === GuardianConsentStanding.NOT_REQUIRED ||
+      !standing.requiredScopes.includes(scope) ||
       standing.grantedScopes.includes(scope)
     ) {
       return;
@@ -569,8 +571,11 @@ export class CapstoneGuardianConsentService {
     projectId: string,
     participantId: string,
   ): GuardianConsentStandingView {
-    this.requireId(projectId, 'projectId');
-    this.requireId(participantId, 'participantId');
+    // Normalise before lookup: padded identifiers must not miss the
+    // requirement record and read as not_required.
+    tenantId = this.requireId(tenantId, 'tenantId');
+    projectId = this.requireId(projectId, 'projectId');
+    participantId = this.requireId(participantId, 'participantId');
     const requirement = this.repository.findRequirement(
       tenantId,
       projectId,
@@ -595,12 +600,24 @@ export class CapstoneGuardianConsentService {
       projectId,
       participantId,
     );
-    const live = consents.filter(
-      (c) =>
-        this.effectiveStatus(c) === CapstoneGuardianConsentStatus.GRANTED &&
-        c.materialVersion === requirement.materialVersion &&
-        c.materialHash === requirement.materialHash,
-    );
+    const live = consents.filter((c) => {
+      if (
+        this.effectiveStatus(c) !== CapstoneGuardianConsentStatus.GRANTED ||
+        c.materialVersion !== requirement.materialVersion ||
+        c.materialHash !== requirement.materialHash
+      ) {
+        return false;
+      }
+      // A grant stops being compliant once the guardian relationship
+      // verification lapses, even if the consent itself has not expired.
+      const relationship = this.repository.getRelationship(
+        tenantId,
+        c.relationshipId,
+      );
+      return (
+        relationship !== undefined && this.isRelationshipVerified(relationship)
+      );
+    });
     const grantedScopes = [...new Set(live.flatMap((c) => c.scopes))].filter(
       (s) => requirement.requiredScopes.includes(s),
     );
@@ -674,17 +691,22 @@ export class CapstoneGuardianConsentService {
     }
   }
 
-  private assertRelationshipVerified(
+  private isRelationshipVerified(
     relationship: GuardianRelationshipRecord,
-  ): void {
+  ): boolean {
     const expired =
       relationship.verificationExpiresAt !== null &&
       Date.parse(relationship.verificationExpiresAt) <= Date.now();
-    if (
-      relationship.verificationStatus !==
-        RelationshipVerificationStatus.VERIFIED ||
-      expired
-    ) {
+    return (
+      relationship.verificationStatus ===
+        RelationshipVerificationStatus.VERIFIED && !expired
+    );
+  }
+
+  private assertRelationshipVerified(
+    relationship: GuardianRelationshipRecord,
+  ): void {
+    if (!this.isRelationshipVerified(relationship)) {
       throw new BusinessRuleException(
         'The guardian relationship is not verified',
         ErrorCode.BIZ_GUARDIAN_RELATIONSHIP_UNVERIFIED,
