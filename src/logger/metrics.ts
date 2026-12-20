@@ -97,6 +97,81 @@ export const queueLength = new client.Gauge({
   registers: [register],
 });
 
+// Capstone proposal question configuration metrics (CAPSTONE-035)
+// Labels are intentionally low-cardinality and never include question text or answers.
+export const proposalQuestionConfigTotal = new client.Counter({
+  name: 'alian_structure_proposal_question_config_total',
+  help: 'Total number of proposal question configuration operations',
+  labelNames: ['operation', 'question_type', 'outcome'],
+  registers: [register],
+});
+
+export const proposalQuestionValidationTotal = new client.Counter({
+  name: 'alian_structure_proposal_question_validation_total',
+  help: 'Total number of proposal answer validation outcomes',
+  labelNames: ['question_type', 'outcome'],
+  registers: [register],
+});
+
+// Capstone proposal evidence attachment metrics (CAPSTONE-036)
+export const proposalEvidenceScanTotal = new client.Counter({
+  name: 'alian_structure_proposal_evidence_scan_total',
+  help: 'Total number of proposal evidence malware scan outcomes',
+  labelNames: ['scan_state', 'outcome'],
+  registers: [register],
+});
+
+export const proposalEvidenceScanDuration = new client.Histogram({
+  name: 'alian_structure_proposal_evidence_scan_duration_seconds',
+  help: 'Duration of proposal evidence malware scanning in seconds',
+  labelNames: ['scan_state'],
+  buckets: [0.1, 0.5, 1, 2, 5, 10, 30, 60],
+  registers: [register],
+});
+
+export const proposalEvidenceRetentionTotal = new client.Counter({
+  name: 'alian_structure_proposal_evidence_retention_total',
+  help: 'Total number of proposal evidence retention/deletion processing outcomes',
+  labelNames: ['action', 'outcome'],
+  registers: [register],
+});
+
+// Capstone proposal eligibility preflight metrics (CAPSTONE-037)
+export const proposalEligibilityPreflightTotal = new client.Counter({
+  name: 'alian_structure_proposal_eligibility_preflight_total',
+  help: 'Total number of proposal eligibility preflight evaluations',
+  labelNames: ['result', 'outcome'],
+  registers: [register],
+});
+
+export const proposalEligibilityPreflightDuration = new client.Histogram({
+  name: 'alian_structure_proposal_eligibility_preflight_duration_seconds',
+  help: 'Duration of proposal eligibility preflight evaluations in seconds',
+  labelNames: ['result'],
+  buckets: [0.01, 0.05, 0.1, 0.3, 0.5, 1, 2, 5],
+  registers: [register],
+});
+
+// Capstone team conflict of interest metrics (CAPSTONE-045)
+export const teamConflictDetectionTotal = new client.Counter({
+  name: 'alian_structure_team_conflict_detection_total',
+  help: 'Total number of team conflict of interest detection outcomes',
+  labelNames: ['conflict_type', 'outcome'],
+  registers: [register],
+});
+
+export const teamConflictBlockedTotal = new client.Counter({
+  name: 'alian_structure_team_conflict_blocked_total',
+  help: 'Total number of team actions blocked due to conflicts of interest',
+  labelNames: ['conflict_type', 'action'],
+  registers: [register],
+});
+
+export const teamConflictDetectionDuration = new client.Histogram({
+  name: 'alian_structure_team_conflict_detection_duration_seconds',
+  help: 'Duration of team conflict of interest detection in seconds',
+  labelNames: ['outcome'],
+  buckets: [0.01, 0.05, 0.1, 0.3, 0.5, 1, 2, 5],
 // CAPSTONE-031: research theme subscription metrics (no private payload labels)
 export const subscriptionMatchesTotal = new client.Counter({
   name: 'alian_structure_subscription_matches_total',
