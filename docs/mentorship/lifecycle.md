@@ -68,3 +68,66 @@ No existing data changes. If `autoIndex` is off in an environment, create the tw
 - **Telemetry.** Errors carry stable codes; no metrics are emitted yet.
 - **Other repositories.** The matching MENTOR-004 work in the other ChainVerse repositories should use the same state
   names and transition table.
+
+## Capstone proposal lifecycle integration (CAPSTONE-035/036/037)
+
+The capstone and research-project workspace reuses the same lifecycle discipline as mentorship: a closed transition
+table, deny-by-default authorization, idempotent retries and stable error codes. The three Proposals-track work items
+below attach to the proposal lifecycle rather than introducing a second state machine.
+
+### CAPSTONE-035 — configurable proposal questions
+
+- **Versioned questions.** Call owners define typed questions (text, number, date, single/multi choice, file reference)
+  with validation rules, help text, ordering and conditional visibility. Each edit creates a new immutable question-set
+  version; a proposal pins the version it was submitted against.
+- **Stale versions.** Submitting or editing against a superseded question-set version is rejected with a stable
+  conflict error rather than silently re-validating against the new version. Drafts may be re-bound to the current
+  version explicitly.
+- **Safe rendering.** Question labels, help text and option values are returned as data, never as markup; clients render
+  them. Answers are validated server-side against the pinned version, so a client cannot bypass conditional visibility.
+- **Authorization.** Only the call owner (or an admin) may publish a question-set version. Answers are readable only by
+  the proposal owner and the reviewers/administrators the call's access policy allows.
+
+### CAPSTONE-036 — proposal evidence attachments
+
+- **Constrained references.** Attachments are references to objects in the approved storage backend, not inline
+  payloads. Each carries a purpose, consent record, malware-scan state, access policy, retention period, integrity
+  metadata (size, content type, checksum) and a deletion status.
+- **Scan gating.** An attachment in a pending or failed scan state cannot be used to satisfy a required question or
+  eligibility rule. Deletion is a soft state change first; the object is removed by a background job after retention.
+- **Privacy.** Attachment contents, checksums and storage keys never appear in audit records or logs; audit rows carry
+  only the attachment id, purpose and state change.
+
+### CAPSTONE-037 — eligibility preflight
+
+- **Preflight before submission.** Before a proposal is submitted, the current call rules are evaluated and the result
+  is `pass`, `fail` or `needs_information`, with safe explanations and remediation hints. Preflight is read-only and
+  idempotent: repeating it never mutates the proposal or creates side effects.
+- **Stale rules.** Preflight results record the call-rule version they were computed against. Submission re-checks that
+  version and rejects a stale result with a stable conflict error, so a rule change cannot be bypassed by a cached pass.
+- **Explanations.** Failure reasons are stable codes plus non-sensitive text; they must not echo private answer values
+  or attachment metadata.
+
+### Lifecycle placement
+
+Proposal drafts may be edited, preflighted and have attachments added or removed. Submission requires a passing
+preflight against the current call-rule version and a complete, validated answer set for the pinned question-set
+version. Once submitted, the proposal follows the documented review lifecycle; invalid or stale transitions return the
+same stable error families used above (forbidden transition, insufficient permissions, validation failure, conflict).
+
+### Dependencies, rollout and rollback
+
+- **Dependencies.** The proposal aggregate and its permission matrix (who is owner, reviewer or admin for a call),
+  the call-rule/eligibility evaluator, the approved object-storage integration with a malware scanner, and the audit
+  collection used by the lifecycle events.
+- **Rollout.** Ship persistence and indexes first, then the question-set versioning, then attachments, then preflight
+  enforcement at submission. Each step is additive; existing proposals without a pinned question-set version are
+  treated as legacy and remain submittable until the call opts in.
+- **Rollback.** Question-set versions and attachment records are append-only, so rolling back the feature flags stops
+  new writes without deleting history. Preflight enforcement can be disabled per call to restore the previous
+  submission path; stale-version conflicts remain enforced for data already written.
+- **Privacy boundaries.** Proposal answers, evidence contents and eligibility explanations stay off public ledgers and
+  out of logs; audit records contain identifiers, states and stable codes only.
+- **Other repositories.** The matching CAPSTONE-035, CAPSTONE-036 and CAPSTONE-037 work in the other ChainVerse
+  repositories must use the same question types, attachment states, preflight result values and error codes documented
+  here.

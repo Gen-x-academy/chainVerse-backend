@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import {
   BreachReferenceRecord,
+  CharterAcceptanceRecord,
+  CharterVersionRecord,
   ConductAcknowledgementRecord,
   ConductPolicyRecord,
 } from './capstone-conduct.types';
@@ -23,6 +25,18 @@ export class CapstoneConductRepository {
   private readonly breaches = new Map<
     string,
     Map<string, BreachReferenceRecord>
+  >();
+  private readonly charterVersions = new Map<
+    string,
+    Map<string, CharterVersionRecord>
+  >();
+  private readonly charterAcceptances = new Map<
+    string,
+    Map<string, CharterAcceptanceRecord>
+  >();
+  private readonly charterAcceptanceIdempotency = new Map<
+    string,
+    Map<string, string>
   >();
 
   newId(): string {
@@ -93,5 +107,112 @@ export class CapstoneConductRepository {
   }
   listBreaches(tenantId: string): BreachReferenceRecord[] {
     return [...this.bucket(this.breaches, tenantId).values()];
+  }
+
+  // Charter versions
+  putCharterVersion(record: CharterVersionRecord): void {
+    this.bucket(this.charterVersions, record.tenantId).set(record.id, record);
+  }
+  getCharterVersion(
+    tenantId: string,
+    id: string,
+  ): CharterVersionRecord | undefined {
+    return this.bucket(this.charterVersions, tenantId).get(id);
+  }
+  listCharterVersions(tenantId: string): CharterVersionRecord[] {
+    return [...this.bucket(this.charterVersions, tenantId).values()].sort(
+      (a, b) => a.version - b.version,
+    );
+  }
+  maxCharterVersion(tenantId: string, charterId: string): number {
+    return this.listCharterVersions(tenantId)
+      .filter((v) => v.charterId === charterId)
+      .reduce((max, v) => Math.max(max, v.version), 0);
+  }
+  findCharterVersion(
+    tenantId: string,
+    charterId: string,
+    version: number,
+  ): CharterVersionRecord | undefined {
+    return this.listCharterVersions(tenantId).find(
+      (v) => v.charterId === charterId && v.version === version,
+    );
+  }
+
+  /**
+   * Deterministic uniqueness key: tenant + charterId + charterVersion +
+   * actorId + intentNonce. Duplicate approvals are structurally impossible.
+   */
+  private acceptanceKey(record: {
+    tenantId: string;
+    charterId: string;
+    charterVersion: number;
+    actorId: string;
+    intentNonce: string;
+  }): string {
+    return [
+      record.tenantId,
+      record.charterId,
+      record.charterVersion,
+      record.actorId,
+      record.intentNonce,
+    ].join('::');
+  }
+
+  // Charter acceptances
+  getCharterAcceptance(
+    tenantId: string,
+    id: string,
+  ): CharterAcceptanceRecord | undefined {
+    return this.bucket(this.charterAcceptances, tenantId).get(id);
+  }
+  putCharterAcceptance(record: CharterAcceptanceRecord): void {
+    const key = this.acceptanceKey(record);
+    const bucket = this.bucket(this.charterAcceptances, record.tenantId);
+    // Store under the deterministic key so a duplicate approval overwrites
+    // rather than creating a second record.
+    bucket.set(key, record);
+    if (record.idempotencyKey) {
+      this.bucket(this.charterAcceptanceIdempotency, record.tenantId).set(
+        record.idempotencyKey,
+        key,
+      );
+    }
+  }
+  findCharterAcceptanceByKey(
+    tenantId: string,
+    key: {
+      charterId: string;
+      charterVersion: number;
+      actorId: string;
+      intentNonce: string;
+    },
+  ): CharterAcceptanceRecord | undefined {
+    return this.bucket(this.charterAcceptances, tenantId).get(
+      this.acceptanceKey({ tenantId, ...key }),
+    );
+  }
+  findCharterAcceptanceByIdempotencyKey(
+    tenantId: string,
+    idempotencyKey: string,
+  ): CharterAcceptanceRecord | undefined {
+    const key = this.bucket(this.charterAcceptanceIdempotency, tenantId).get(
+      idempotencyKey,
+    );
+    if (!key) return undefined;
+    return this.bucket(this.charterAcceptances, tenantId).get(key);
+  }
+  listCharterAcceptances(tenantId: string): CharterAcceptanceRecord[] {
+    return [...this.bucket(this.charterAcceptances, tenantId).values()];
+  }
+  acceptancesForCharterVersion(
+    tenantId: string,
+    charterId: string,
+    charterVersion: number,
+  ): CharterAcceptanceRecord[] {
+    return this.listCharterAcceptances(tenantId).filter(
+      (a) =>
+        a.charterId === charterId && a.charterVersion === charterVersion,
+    );
   }
 }

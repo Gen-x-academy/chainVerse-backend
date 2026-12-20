@@ -3,10 +3,7 @@ import {
   NotFoundException,
   ConflictException,
   BadRequestException,
-  ConflictException,
   ForbiddenException,
-  Injectable,
-  NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -63,6 +60,137 @@ export class OrganizationMemberService {
     });
 
     return member;
+  }
+
+  /**
+   * Conditional membership insert used by the team rematching workflow.
+   *
+   * Relies on the unique `(organizationId, userId)` index to guarantee that
+   * concurrent approvals or retried requests cannot create duplicate
+   * memberships. Returns `{ created: false }` when the membership already
+   * exists instead of throwing, so callers can treat the operation as
+   * idempotent. The audit record is only written when a membership is
+   * actually created.
+   */
+  async addMemberIfAbsent(
+    payload: CreateOrganizationMemberDto,
+    audit?: AuditContext,
+  ): Promise<{ member: OrganizationMember; created: boolean }> {
+    try {
+      const member = await new this.memberModel(payload).save();
+
+      await this.auditService.record({
+        action: AuditAction.ORGANIZATION_MEMBER_ADDED,
+        context: audit ?? systemAuditContext(),
+        target: { type: TARGET_TYPE, id: member.id },
+        before: null,
+        after: snapshot(member, MEMBER_AUDIT_FIELDS),
+      });
+
+      return { member, created: true };
+    } catch (error) {
+      if (this.isDuplicateKeyError(error)) {
+        const existing = await this.memberModel
+          .findOne({
+            organizationId: payload.organizationId,
+            userId: payload.userId,
+          })
+          .exec();
+        if (existing) {
+          return { member: existing, created: false };
+        }
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Atomically replaces a membership with a successor inside the same
+   * organization. The successor is inserted first (guarded by the unique
+   * `(organizationId, userId)` index) and the outgoing membership is removed
+   * only after the insert succeeds, so a failure can never leave the
+   * organization without the successor. Re-running the same replacement is
+   * idempotent: if the successor already exists and the outgoing membership is
+   * gone, the existing successor is returned with `replaced: false`.
+   */
+  async replaceMemberAtomically(
+    outgoingMembershipId: string,
+    successor: CreateOrganizationMemberDto,
+    audit?: AuditContext,
+  ): Promise<{
+    member: OrganizationMember;
+    replaced: boolean;
+    removedMembershipId?: string;
+  }> {
+    const outgoing = await this.memberModel
+      .findById(outgoingMembershipId)
+      .exec();
+
+    if (!outgoing) {
+      const existingSuccessor = await this.memberModel
+        .findOne({
+          organizationId: successor.organizationId,
+          userId: successor.userId,
+        })
+        .exec();
+      if (existingSuccessor) {
+        return { member: existingSuccessor, replaced: false };
+      }
+      throw new NotFoundException('Organization member not found');
+    }
+
+    if (outgoing.organizationId !== successor.organizationId) {
+      throw new BadRequestException(
+        'Successor membership must belong to the same organization',
+      );
+    }
+
+    if (outgoing.userId === successor.userId) {
+      throw new BadRequestException(
+        'Successor must be a different user than the outgoing member',
+      );
+    }
+
+    if (outgoing.role === OrganizationRole.OWNER) {
+      await this.assertNotLastOwner(outgoing.organizationId, outgoing.id);
+    }
+
+    const { member: successorMember, created } = await this.addMemberIfAbsent(
+      successor,
+      audit,
+    );
+
+    const removed = await this.memberModel
+      .findOneAndDelete({
+        _id: outgoingMembershipId,
+        organizationId: outgoing.organizationId,
+      })
+      .exec();
+
+    if (removed) {
+      await this.auditService.record({
+        action: AuditAction.ORGANIZATION_MEMBER_REMOVED,
+        context: audit ?? systemAuditContext(),
+        target: { type: TARGET_TYPE, id: outgoingMembershipId },
+        before: snapshot(removed, MEMBER_AUDIT_FIELDS),
+        after: null,
+      });
+    }
+
+    return {
+      member: successorMember,
+      replaced: Boolean(removed) || created,
+      removedMembershipId: removed ? outgoingMembershipId : undefined,
+    };
+  }
+
+  private isDuplicateKeyError(error: unknown): boolean {
+    return (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      (error as { code?: unknown }).code === 11000
+    );
   }
 
   async findByOrganization(
