@@ -540,6 +540,211 @@ describe('CharterAmendmentsService (CAPSTONE-052)', () => {
     );
   });
 
+  it('idempotency keys are scoped per charter, not replayed across charters', async () => {
+    await service.registerActiveCharter(admin, TENANT, 'charter-2', {
+      projectId: 'project-2',
+      currentVersion: 3,
+      members: {
+        'owner-1': CharterProjectRole.OWNER,
+        'approver-1': CharterProjectRole.APPROVER,
+        'approver-2': CharterProjectRole.APPROVER,
+      },
+    });
+    const dto = proposal();
+    const first = await service.proposeAmendment(owner, TENANT, CHARTER, dto);
+    const second = await service.proposeAmendment(owner, TENANT, 'charter-2', {
+      ...dto,
+    });
+    expect(second.id).not.toBe(first.id);
+    expect(second.charterId).toBe('charter-2');
+    expect(service.listAmendments(owner, TENANT, 'charter-2')).toHaveLength(1);
+  });
+
+  it('non-member mutations are 404, not an existence oracle', async () => {
+    const proposed = await service.proposeAmendment(
+      owner,
+      TENANT,
+      CHARTER,
+      proposal(),
+    );
+    const notFound = { errorCode: 'RES_CHARTER_AMENDMENT_NOT_FOUND' };
+    await expect(
+      service.proposeAmendment(outsider, TENANT, CHARTER, proposal()),
+    ).rejects.toMatchObject(notFound);
+    await expect(
+      service.approveAmendment(outsider, TENANT, proposed.id, {
+        idempotencyKey: key(),
+      }),
+    ).rejects.toMatchObject(notFound);
+    await expect(
+      service.rejectAmendment(outsider, TENANT, proposed.id, {
+        idempotencyKey: key(),
+      }),
+    ).rejects.toMatchObject(notFound);
+    await expect(
+      service.withdrawAmendment(outsider, TENANT, proposed.id, {
+        idempotencyKey: key(),
+      }),
+    ).rejects.toMatchObject(notFound);
+    await expect(
+      service.activateAmendment(outsider, TENANT, proposed.id, {
+        idempotencyKey: key(),
+      }),
+    ).rejects.toMatchObject(notFound);
+  });
+
+  it('inherited Object.prototype keys are not charter membership', async () => {
+    const proposed = await service.proposeAmendment(
+      owner,
+      TENANT,
+      CHARTER,
+      proposal(),
+    );
+    for (const actorId of [
+      'toString',
+      'constructor',
+      '__proto__',
+      'hasOwnProperty',
+    ]) {
+      expect(() =>
+        service.getAmendment(actor(actorId), TENANT, proposed.id),
+      ).toThrow(
+        expect.objectContaining({
+          errorCode: 'RES_CHARTER_AMENDMENT_NOT_FOUND',
+        }),
+      );
+      expect(() =>
+        service.listAmendments(actor(actorId), TENANT, CHARTER),
+      ).toThrow(
+        expect.objectContaining({
+          errorCode: 'RES_CHARTER_AMENDMENT_NOT_FOUND',
+        }),
+      );
+    }
+  });
+
+  it('returned views and idempotent replays are mutation-isolated', async () => {
+    const dto = proposal();
+    const first = await service.proposeAmendment(owner, TENANT, CHARTER, dto);
+    first.title = 'Mutated by caller';
+    first.impact.flags.push('evil_flag');
+    first.impact.changedSections.push(CharterSection.DATA);
+
+    const replay = await service.proposeAmendment(owner, TENANT, CHARTER, {
+      ...dto,
+    });
+    expect(replay).not.toBe(first);
+    expect(replay.title).toBe('Extend timeline and update funding');
+    expect(replay.impact.flags).not.toContain('evil_flag');
+
+    const fresh = service.getAmendment(owner, TENANT, first.id);
+    expect(fresh.impact.flags).not.toContain('evil_flag');
+    expect(fresh.impact.changedSections).toEqual([
+      CharterSection.TIMELINE,
+      CharterSection.FUNDING,
+    ]);
+  });
+
+  it('dependency failure during a decision persists nothing and retry succeeds', async () => {
+    const proposed = await service.proposeAmendment(
+      owner,
+      TENANT,
+      CHARTER,
+      proposal({ requiredApprovers: ['approver-1'] }),
+    );
+    const original = repository.putAmendment.bind(repository);
+    let failOnce = true;
+    repository.putAmendment = (record) => {
+      if (failOnce) {
+        failOnce = false;
+        throw new Error('store unavailable');
+      }
+      return original(record);
+    };
+    const dto = { idempotencyKey: key() };
+    await expect(
+      service.approveAmendment(approver, TENANT, proposed.id, dto),
+    ).rejects.toMatchObject({ errorCode: 'SYS_SERVICE_UNAVAILABLE' });
+    const afterFailure = service.getAmendment(owner, TENANT, proposed.id);
+    expect(afterFailure.status).toBe(AmendmentStatus.PROPOSED);
+    expect(afterFailure.approvals).toHaveLength(0);
+
+    const retried = await service.approveAmendment(
+      approver,
+      TENANT,
+      proposed.id,
+      dto,
+    );
+    expect(retried.status).toBe(AmendmentStatus.APPROVED);
+    expect(retried.approvals).toHaveLength(1);
+  });
+
+  it('dependency failure during activation persists nothing and retry succeeds', async () => {
+    const proposed = await service.proposeAmendment(
+      owner,
+      TENANT,
+      CHARTER,
+      proposal({ requiredApprovers: ['approver-1'] }),
+    );
+    await service.approveAmendment(approver, TENANT, proposed.id, {
+      idempotencyKey: key(),
+    });
+    const commit = (
+      repository as unknown as {
+        commitActivation?: (...args: unknown[]) => boolean;
+      }
+    ).commitActivation?.bind(repository);
+    let failOnce = true;
+    (
+      repository as unknown as {
+        commitActivation: (...args: unknown[]) => boolean;
+      }
+    ).commitActivation = (...args: unknown[]) => {
+      if (failOnce) {
+        failOnce = false;
+        throw new Error('store unavailable');
+      }
+      return commit!(...args);
+    };
+    const dto = { idempotencyKey: key() };
+    await expect(
+      service.activateAmendment(owner, TENANT, proposed.id, dto),
+    ).rejects.toMatchObject({ errorCode: 'SYS_SERVICE_UNAVAILABLE' });
+    expect(service.getAmendment(owner, TENANT, proposed.id).status).toBe(
+      AmendmentStatus.APPROVED,
+    );
+    expect(service.listVersions(owner, TENANT, CHARTER)).toHaveLength(0);
+
+    const retried = await service.activateAmendment(
+      owner,
+      TENANT,
+      proposed.id,
+      dto,
+    );
+    expect(retried.status).toBe(AmendmentStatus.EFFECTIVE);
+    expect(service.listVersions(owner, TENANT, CHARTER)).toHaveLength(1);
+  });
+
+  it('registration denial does not reveal whether the charter exists', async () => {
+    const capture = async (charterId: string) => {
+      try {
+        await service.registerActiveCharter(outsider, TENANT, charterId, {
+          projectId: 'project-1',
+          currentVersion: 3,
+          members: {},
+        });
+        return null;
+      } catch (error) {
+        const e = error as { errorCode?: string; message?: string };
+        return { errorCode: e.errorCode, message: e.message };
+      }
+    };
+    const existing = await capture(CHARTER);
+    const missing = await capture('charter-missing');
+    expect(existing).not.toBeNull();
+    expect(existing).toEqual(missing);
+  });
+
   it('registration cannot rewrite the version in force', async () => {
     await expect(
       service.registerActiveCharter(admin, TENANT, CHARTER, {

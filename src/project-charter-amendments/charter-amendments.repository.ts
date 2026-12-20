@@ -65,8 +65,18 @@ export class CharterAmendmentsRepository {
     );
   }
 
-  /** Append-only: a second snapshot for the same version is a conflict. */
-  putSnapshot(snapshot: CharterVersionSnapshot): boolean {
+  /**
+   * Atomic activation commit: the immutable version snapshot, the
+   * effective amendment, the moved head and superseded amendments land
+   * together or not at all. Append-only: a second snapshot for the same
+   * version is a conflict and changes nothing.
+   */
+  commitActivation(
+    snapshot: CharterVersionSnapshot,
+    record: CharterAmendmentRecord,
+    head: ActiveCharterHead,
+    superseded: CharterAmendmentRecord[],
+  ): boolean {
     const key = `${snapshot.charterId}:${snapshot.version}`;
     const bucket = this.bucket(this.snapshots, snapshot.tenantId);
     if (bucket.has(key)) {
@@ -81,6 +91,11 @@ export class CharterAmendmentsRepository {
         ]) as CharterVersionSnapshot['changedSections'],
       }),
     );
+    this.putAmendment(record);
+    this.putHead(head);
+    for (const other of superseded) {
+      this.putAmendment(other);
+    }
     return true;
   }
 

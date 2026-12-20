@@ -64,18 +64,25 @@ export class CharterAmendmentsService {
     const actor = this.assertActor(actorInput, tenantId);
     return this.withTenantLock(tenantId, () => {
       const existing = this.repository.getHead(tenantId, charterId);
-      if (!existing) {
-        if (!this.isPlatformAdmin(actor)) {
-          throw this.forbidden(
-            'Only platform admins may register an active charter',
-          );
-        }
-      } else if (
-        !this.isPlatformAdmin(actor) &&
-        existing.members[actor.actorId] !== CharterProjectRole.OWNER
-      ) {
+      // One generic denial either way: registration must not reveal
+      // whether the charter already exists.
+      const mayRegister =
+        this.isPlatformAdmin(actor) ||
+        (existing !== undefined &&
+          this.memberRole(existing, actor.actorId) ===
+            CharterProjectRole.OWNER);
+      if (!mayRegister) {
         throw this.forbidden(
-          'Only the charter owner may update charter membership',
+          'Only platform admins or the charter owner may register an active charter',
+        );
+      }
+      if (
+        !dto.projectId?.trim() ||
+        !Number.isInteger(dto.currentVersion) ||
+        dto.currentVersion < 1
+      ) {
+        throw new ValidationDomainException(
+          'projectId and a positive integer currentVersion are required',
         );
       }
       this.assertValidMembers(dto.members);
@@ -122,8 +129,9 @@ export class CharterAmendmentsService {
     dto: ProposeCharterAmendmentDto,
   ): Promise<CharterAmendmentView> {
     const actor = this.assertActor(actorInput, tenantId);
-    return this.mutate(actor, tenantId, 'propose', dto, () => {
+    return this.mutate(actor, tenantId, `propose:${charterId}`, dto, () => {
       const head = this.requireHead(tenantId, charterId);
+      this.assertMemberOrAdmin(actor, head);
       this.assertCanPropose(actor, head);
       this.validateProposal(actor, head, dto);
 
@@ -188,11 +196,18 @@ export class CharterAmendmentsService {
   ): Promise<CharterAmendmentView> {
     const actor = this.assertActor(actorInput, tenantId);
     return this.mutate(actor, tenantId, `withdraw:${amendmentId}`, dto, () => {
-      const { head, record } = this.requireAmendment(tenantId, amendmentId);
+      const { head, record: stored } = this.requireAmendment(
+        tenantId,
+        amendmentId,
+      );
+      if (stored.proposedBy !== actor.actorId) {
+        this.assertMemberOrAdmin(actor, head);
+      }
+      const record = structuredClone(stored);
       if (
         record.proposedBy !== actor.actorId &&
         !this.isPlatformAdmin(actor) &&
-        head.members[actor.actorId] !== CharterProjectRole.OWNER
+        this.memberRole(head, actor.actorId) !== CharterProjectRole.OWNER
       ) {
         throw this.forbidden('Only the proposer or charter owner may withdraw');
       }
@@ -212,10 +227,15 @@ export class CharterAmendmentsService {
   ): Promise<CharterAmendmentView> {
     const actor = this.assertActor(actorInput, tenantId);
     return this.mutate(actor, tenantId, `activate:${amendmentId}`, dto, () => {
-      const { head, record } = this.requireAmendment(tenantId, amendmentId);
+      const { head, record: stored } = this.requireAmendment(
+        tenantId,
+        amendmentId,
+      );
+      this.assertMemberOrAdmin(actor, head);
+      const record = structuredClone(stored);
       if (
         !this.isPlatformAdmin(actor) &&
-        !AMENDMENT_APPROVE_ROLES.includes(head.members[actor.actorId])
+        !this.hasMemberRole(head, actor.actorId, AMENDMENT_APPROVE_ROLES)
       ) {
         throw this.forbidden(
           'Only charter owners/approvers may activate an amendment',
@@ -261,31 +281,35 @@ export class CharterAmendmentsService {
         effectiveAt: now,
         appliedBy: actor.actorId,
       };
-      if (!this.repository.putSnapshot(snapshot)) {
+      this.transition(record, AmendmentStatus.EFFECTIVE);
+      record.effectiveAt = now;
+      // Any other open amendment was based on the now-superseded version.
+      const superseded = this.repository
+        .amendmentsForCharter(tenantId, record.charterId)
+        .filter(
+          (other) =>
+            other.id !== record.id && OPEN_STATUSES.includes(other.status),
+        )
+        .map((other) => {
+          const clone = structuredClone(other);
+          this.transition(clone, AmendmentStatus.SUPERSEDED);
+          return clone;
+        });
+      // One repository commit: snapshot, amendment, head and superseded
+      // amendments land together or not at all, so a dependency failure
+      // leaves the approved amendment retryable.
+      const committed = this.repository.commitActivation(
+        snapshot,
+        record,
+        { ...head, currentVersion: record.proposedVersion },
+        superseded,
+      );
+      if (!committed) {
         throw new ResourceConflictException(
           'This charter version already exists and is immutable',
           ErrorCode.BIZ_CHARTER_AMENDMENT_STALE_BASE,
           { version: record.proposedVersion },
         );
-      }
-
-      this.transition(record, AmendmentStatus.EFFECTIVE);
-      record.effectiveAt = now;
-      this.repository.putAmendment(record);
-      this.repository.putHead({
-        ...head,
-        currentVersion: record.proposedVersion,
-      });
-
-      // Any other open amendment was based on the now-superseded version.
-      for (const other of this.repository.amendmentsForCharter(
-        tenantId,
-        record.charterId,
-      )) {
-        if (other.id !== record.id && OPEN_STATUSES.includes(other.status)) {
-          this.transition(other, AmendmentStatus.SUPERSEDED);
-          this.repository.putAmendment(other);
-        }
       }
       this.recordAudit(actor, 'charter_amendment.effective', record.id, dto);
       return this.view(
@@ -360,7 +384,12 @@ export class CharterAmendmentsService {
       `${decision}:${amendmentId}`,
       dto,
       () => {
-        const { head, record } = this.requireAmendment(tenantId, amendmentId);
+        const { head, record: stored } = this.requireAmendment(
+          tenantId,
+          amendmentId,
+        );
+        this.assertMemberOrAdmin(actor, head);
+        const record = structuredClone(stored);
         if (record.proposedBy === actor.actorId) {
           throw new ForbiddenDomainException(
             'The proposer may not decide on their own amendment',
@@ -370,7 +399,7 @@ export class CharterAmendmentsService {
         if (
           !record.requiredApprovers.includes(actor.actorId) ||
           (!this.isPlatformAdmin(actor) &&
-            !AMENDMENT_APPROVE_ROLES.includes(head.members[actor.actorId]))
+            !this.hasMemberRole(head, actor.actorId, AMENDMENT_APPROVE_ROLES))
         ) {
           throw this.forbidden(
             'Actor is not a required approver for this amendment',
@@ -442,7 +471,10 @@ export class CharterAmendmentsService {
     if (!dto.title?.trim() || !dto.rationale?.trim()) {
       throw new ValidationDomainException('title and rationale are required');
     }
-    if (dto.baseVersion !== head.currentVersion) {
+    if (
+      !Number.isInteger(dto.baseVersion) ||
+      dto.baseVersion !== head.currentVersion
+    ) {
       throw new ResourceConflictException(
         'baseVersion is not the charter version currently in force',
         ErrorCode.BIZ_CHARTER_AMENDMENT_STALE_BASE,
@@ -479,13 +511,13 @@ export class CharterAmendmentsService {
       );
     }
     if (approvers.includes(actor.actorId)) {
-      throw new ValidationDomainException(
+      throw new ForbiddenDomainException(
         'The proposer may not be a required approver',
         ErrorCode.BIZ_CHARTER_AMENDMENT_SELF_APPROVAL,
       );
     }
     const ineligible = approvers.filter(
-      (id) => !AMENDMENT_APPROVE_ROLES.includes(head.members[id]),
+      (id) => !this.hasMemberRole(head, id, AMENDMENT_APPROVE_ROLES),
     );
     if (ineligible.length > 0) {
       throw new ValidationDomainException(
@@ -576,7 +608,7 @@ export class CharterAmendmentsService {
     head: ActiveCharterHead,
     record: CharterAmendmentRecord,
   ): CharterAmendmentView {
-    const role = head.members[actor.actorId];
+    const role = this.memberRole(head, actor.actorId);
     const privileged =
       this.isPlatformAdmin(actor) ||
       record.proposedBy === actor.actorId ||
@@ -604,7 +636,12 @@ export class CharterAmendmentsService {
           ? { content: change.content }
           : {}),
       })),
-      impact: record.impact,
+      impact: {
+        ...record.impact,
+        changedSections: [...record.impact.changedSections],
+        sensitiveSections: [...record.impact.sensitiveSections],
+        flags: [...record.impact.flags],
+      },
       requiredApprovers: [...record.requiredApprovers],
       approvals: record.approvals.map((a) => ({ ...a })),
       pendingApprovers: record.requiredApprovers.filter(
@@ -658,13 +695,7 @@ export class CharterAmendmentsService {
     actor: CharterAmendmentsActor,
     head: ActiveCharterHead,
   ): void {
-    // No existence oracle: non-members cannot distinguish missing from private.
-    if (!this.isPlatformAdmin(actor) && !head.members[actor.actorId]) {
-      throw new ResourceNotFoundException(
-        'Active charter not found',
-        ErrorCode.RES_CHARTER_AMENDMENT_NOT_FOUND,
-      );
-    }
+    this.assertMemberOrAdmin(actor, head);
   }
 
   private assertCanPropose(
@@ -673,10 +704,49 @@ export class CharterAmendmentsService {
   ): void {
     if (
       !this.isPlatformAdmin(actor) &&
-      !AMENDMENT_PROPOSE_ROLES.includes(head.members[actor.actorId])
+      !this.hasMemberRole(head, actor.actorId, AMENDMENT_PROPOSE_ROLES)
     ) {
       throw this.forbidden(
         'Only charter owners/approvers may propose amendments',
+      );
+    }
+  }
+
+  /**
+   * Membership lookup that ignores inherited Object.prototype keys:
+   * an actor id like `toString` or `__proto__` is not a member unless
+   * it was explicitly registered as one.
+   */
+  private memberRole(
+    head: ActiveCharterHead,
+    actorId: string,
+  ): CharterProjectRole | undefined {
+    return Object.hasOwn(head.members, actorId)
+      ? head.members[actorId]
+      : undefined;
+  }
+
+  private hasMemberRole(
+    head: ActiveCharterHead,
+    actorId: string,
+    roles: readonly CharterProjectRole[],
+  ): boolean {
+    const role = this.memberRole(head, actorId);
+    return role !== undefined && roles.includes(role);
+  }
+
+  /** No existence oracle: non-members cannot distinguish missing from private. */
+  private assertMemberOrAdmin(
+    actor: CharterAmendmentsActor,
+    head: ActiveCharterHead,
+  ): void {
+    if (
+      !this.isPlatformAdmin(actor) &&
+      this.memberRole(head, actor.actorId) === undefined
+    ) {
+      throw new ResourceNotFoundException(
+        'Active charter not found',
+        ErrorCode.RES_CHARTER_AMENDMENT_NOT_FOUND,
       );
     }
   }
@@ -685,7 +755,11 @@ export class CharterAmendmentsService {
     members?: Record<string, CharterProjectRole>,
   ): void {
     for (const [userId, role] of Object.entries(members ?? {})) {
-      if (!userId.trim() || !Object.values(CharterProjectRole).includes(role)) {
+      if (
+        !userId.trim() ||
+        userId !== userId.trim() ||
+        !Object.values(CharterProjectRole).includes(role)
+      ) {
         throw new ValidationDomainException(
           'members must map user ids to owner, approver, reviewer or viewer',
         );
@@ -772,11 +846,14 @@ export class CharterAmendmentsService {
             ErrorCode.BIZ_IDEMPOTENCY_KEY_REUSED,
           );
         }
-        return existing.response as T;
+        return structuredClone(existing.response) as T;
       }
       try {
         const response = await work();
-        this.idempotency.set(key, { fingerprint, response });
+        this.idempotency.set(key, {
+          fingerprint,
+          response: structuredClone(response),
+        });
         return response;
       } catch (error) {
         if (error instanceof DomainException) {

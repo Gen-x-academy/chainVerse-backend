@@ -67,7 +67,11 @@ export class CharterAmendmentsController {
     status: 400,
     description: 'VAL_INVALID_INPUT | VAL_CHARTER_AMENDMENT_EFFECTIVE_DATE',
   })
-  @ApiResponse({ status: 403, description: 'AUTH_INSUFFICIENT_PERMISSIONS' })
+  @ApiResponse({
+    status: 403,
+    description:
+      'AUTH_INSUFFICIENT_PERMISSIONS | BIZ_CHARTER_AMENDMENT_SELF_APPROVAL',
+  })
   @ApiResponse({ status: 404, description: 'RES_CHARTER_AMENDMENT_NOT_FOUND' })
   @ApiResponse({
     status: 409,
