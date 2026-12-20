@@ -175,3 +175,166 @@ export interface ConductNotifier {
 }
 
 export const CONDUCT_NOTIFIER = Symbol('CONDUCT_NOTIFIER');
+
+// ── Charter acceptance (CAPSTONE-050) ────────────────────────────────────────
+
+/** Platform roles allowed to publish, supersede, and expire charter versions. */
+export const CHARTER_ADMIN_ROLES = ['admin', 'moderator'] as const;
+
+/** Roles that may accept a published charter for themselves. */
+export const CHARTER_PARTICIPANT_ROLES = [
+  'student',
+  'participant',
+  'mentor',
+  'researcher',
+] as const;
+
+/** Lifecycle of a charter version. */
+export enum CharterStatus {
+  DRAFT = 'draft',
+  PUBLISHED = 'published',
+  SUPERSEDED = 'superseded',
+  EXPIRED = 'expired',
+}
+
+export const ALLOWED_CHARTER_TRANSITIONS: Record<
+  CharterStatus,
+  readonly CharterStatus[]
+> = {
+  [CharterStatus.DRAFT]: [CharterStatus.PUBLISHED],
+  [CharterStatus.PUBLISHED]: [CharterStatus.SUPERSEDED, CharterStatus.EXPIRED],
+  [CharterStatus.SUPERSEDED]: [],
+  [CharterStatus.EXPIRED]: [],
+};
+
+/** Lifecycle of a single participant's acceptance of a charter version. */
+export enum CharterAcceptanceStatus {
+  ACCEPTED = 'accepted',
+  EXPIRED = 'expired',
+  REVOKED = 'revoked',
+}
+
+export const ALLOWED_CHARTER_ACCEPTANCE_TRANSITIONS: Record<
+  CharterAcceptanceStatus,
+  readonly CharterAcceptanceStatus[]
+> = {
+  [CharterAcceptanceStatus.ACCEPTED]: [
+    CharterAcceptanceStatus.EXPIRED,
+    CharterAcceptanceStatus.REVOKED,
+  ],
+  [CharterAcceptanceStatus.EXPIRED]: [],
+  [CharterAcceptanceStatus.REVOKED]: [],
+};
+
+/** Stable, actionable error codes for charter acceptance. */
+export const CHARTER_ERROR_CODES = {
+  INVALID_INPUT: 'CHARTER_INVALID_INPUT',
+  INVALID_HASH: 'CHARTER_INVALID_HASH',
+  INVALID_NONCE: 'CHARTER_INVALID_NONCE',
+  NOT_FOUND: 'CHARTER_NOT_FOUND',
+  NOT_PUBLISHED: 'CHARTER_NOT_PUBLISHED',
+  STALE_VERSION: 'CHARTER_STALE_VERSION',
+  HASH_MISMATCH: 'CHARTER_HASH_MISMATCH',
+  EXPIRED: 'CHARTER_EXPIRED',
+  UNAUTHORIZED: 'CHARTER_UNAUTHORIZED',
+  TENANT_MISMATCH: 'CHARTER_TENANT_MISMATCH',
+  CONFLICTING_TRANSITION: 'CHARTER_CONFLICTING_TRANSITION',
+  DUPLICATE_INTENT: 'CHARTER_DUPLICATE_INTENT',
+  IDEMPOTENCY_CONFLICT: 'CHARTER_IDEMPOTENCY_CONFLICT',
+} as const;
+
+export type CharterErrorCode =
+  (typeof CHARTER_ERROR_CODES)[keyof typeof CHARTER_ERROR_CODES];
+
+export interface CharterVersionRecord {
+  id: string;
+  tenantId: string;
+  /** Monotonic per tenant; first published version is 1. */
+  version: number;
+  /** SHA-256 of the charter text held by the content system. The text is never stored here. */
+  charterHash: string;
+  status: CharterStatus;
+  publishedBy: string | null;
+  publishedAt: string | null;
+  /** ISO timestamp after which acceptance is no longer possible; null means no expiry. */
+  expiresAt: string | null;
+  supersededAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CharterAcceptanceRecord {
+  /** Deterministic: `${tenantId}:${charterId}:${actorId}:${intentNonce}` — makes replays structurally impossible. */
+  id: string;
+  tenantId: string;
+  charterId: string;
+  charterVersion: number;
+  charterHash: string;
+  actorId: string;
+  acceptedAt: string;
+  /** Acceptance expiry, derived from the charter version expiry at acceptance time. */
+  expiresAt: string | null;
+  /** Caller-supplied replay-resistant intent nonce, unique per actor and charter. */
+  intentNonce: string;
+  idempotencyKey: string;
+  status: CharterAcceptanceStatus;
+}
+
+// ── Charter acceptance views ─────────────────────────────────────────────────
+
+/** Minimised acceptance view: no nonce, idempotency key, or raw hash payloads beyond the digest. */
+export interface CharterAcceptanceView {
+  id: string;
+  charterId: string;
+  charterVersion: number;
+  charterHash: string;
+  actorId: string;
+  acceptedAt: string;
+  expiresAt: string | null;
+  status: CharterAcceptanceStatus;
+  /** True when this request created the acceptance; false when it already existed. */
+  created: boolean;
+}
+
+export interface CharterVersionView {
+  id: string;
+  version: number;
+  charterHash: string;
+  status: CharterStatus;
+  publishedAt: string | null;
+  expiresAt: string | null;
+}
+
+// ── Charter acceptance actor / audit / ports ─────────────────────────────────
+
+export interface CharterAcceptanceActor {
+  actorId: string;
+  tenantId: string;
+  roles: string[];
+}
+
+export interface CharterAcceptanceAuditEntry {
+  id: string;
+  action: string;
+  tenantId: string;
+  actorId: string;
+  actorRoles: readonly string[];
+  resourceType: string;
+  resourceId: string;
+  outcome: 'success' | 'denied' | 'failed';
+  fingerprint: string;
+  requestHash: string;
+  timestamp: string;
+}
+
+/** Outbound notification port. Failures must never roll back a recorded acceptance. */
+export interface CharterAcceptanceNotifier {
+  charterAccepted(input: {
+    tenantId: string;
+    charterId: string;
+    charterVersion: number;
+    actorId: string;
+  }): Promise<void>;
+}
+
+export const CHARTER_ACCEPTANCE_NOTIFIER = Symbol('CHARTER_ACCEPTANCE_NOTIFIER');

@@ -110,6 +110,21 @@ export const DomainEvents = {
   /** Fired after a library item is returned and a receipt is created. */
   LIBRARY_RETURN_RECEIPT_CREATED: 'library.return.receipt_created',
 
+  /**
+   * Fired once when a participant records an explicit charter acceptance
+   * (CAPSTONE-050). Payload carries only identifiers, charter hash, version and
+   * timestamps — never private charter content.
+   */
+  CAPSTONE_CHARTER_ACCEPTANCE_RECORDED:
+    'capstone.charter.acceptance-recorded',
+
+  /**
+   * Fired once per charter lifecycle transition (draft, published, superseded,
+   * expired, revoked) so downstream listeners can react without private payloads
+   * (CAPSTONE-050).
+   */
+  CAPSTONE_CHARTER_STATUS_CHANGED: 'capstone.charter.status-changed',
+
   /** Fired once when a capstone proposal submission commits atomically (CAPSTONE-038). */
   CAPSTONE_PROPOSAL_SUBMITTED: 'capstone.proposal.submitted',
 

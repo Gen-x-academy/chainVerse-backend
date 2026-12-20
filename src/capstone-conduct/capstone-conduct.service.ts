@@ -34,6 +34,7 @@ import {
   RecordBreachDto,
   TransitionBreachDto,
 } from './dto/capstone-conduct.dto';
+import { randomUUID } from 'node:crypto';
 
 @Injectable()
 export class CapstoneConductService {
@@ -43,6 +44,8 @@ export class CapstoneConductService {
   >();
   /** Serialises all state-changing work per tenant so check-then-write sequences are atomic. */
   private readonly tenantLocks = new Map<string, Promise<void>>();
+  /** Single-use intent nonces guarding charter acceptance against replay. */
+  private readonly usedIntentNonces = new Set<string>();
 
   constructor(
     private readonly repository: CapstoneConductRepository,
@@ -322,6 +325,193 @@ export class CapstoneConductService {
     return this.audit.snapshot(tenantId);
   }
 
+  // ── Charter acceptance (CAPSTONE-050) ─────────────────────────────────────
+
+  /**
+   * Records an explicit participant approval of a charter version.
+   *
+   * The actor is always derived from the authenticated context (never from the
+   * request body), the tenant boundary is enforced deny-by-default, and the
+   * charter hash/version must match the current charter. Acceptances carry an
+   * expiry and a single-use intent nonce so replays cannot create duplicate
+   * approvals; the whole mutation is serialised per tenant and idempotent.
+   */
+  async acceptCharter(
+    actorInput: ConductActor | undefined,
+    tenantId: string,
+    dto: AcceptCharterDto,
+  ): Promise<CharterAcceptanceView> {
+    return this.runIdempotent(
+      actorInput,
+      tenantId,
+      'charter.accept',
+      dto,
+      (actor) => {
+        const charter = this.requireCurrentCharter(tenantId, dto.charterId);
+        if (charter.status !== CharterStatus.ACTIVE) {
+          throw new BusinessRuleException(
+            'Charter is not open for acceptance',
+            ErrorCode.BIZ_CHARTER_NOT_ACTIVE,
+            { status: charter.status },
+          );
+        }
+        if (dto.charterVersion !== charter.version) {
+          throw new BusinessRuleException(
+            'The charter version is stale; accept the current version',
+            ErrorCode.BIZ_CHARTER_VERSION_STALE,
+            { currentVersion: charter.version },
+          );
+        }
+        if (dto.charterHash !== charter.contentHash) {
+          throw new BusinessRuleException(
+            'The charter hash does not match the current charter content',
+            ErrorCode.BIZ_CHARTER_HASH_MISMATCH,
+          );
+        }
+        const now = new Date();
+        if (charter.expiresAt && new Date(charter.expiresAt).getTime() <= now.getTime()) {
+          throw new BusinessRuleException(
+            'The charter acceptance window has expired',
+            ErrorCode.BIZ_CHARTER_EXPIRED,
+            { expiresAt: charter.expiresAt },
+          );
+        }
+        const nonce = dto.intentNonce?.trim();
+        if (!nonce) {
+          throw new ValidationDomainException('intentNonce must not be blank');
+        }
+        const nonceKey = `${tenantId}:${actor.actorId}:${nonce}`;
+        if (this.usedIntentNonces.has(nonceKey)) {
+          throw new ResourceConflictException(
+            'This acceptance intent has already been used',
+            ErrorCode.BIZ_IDEMPOTENCY_KEY_REUSED,
+          );
+        }
+        const existing = this.repository
+          .listCharterAcceptances(tenantId)
+          .find(
+            (a) =>
+              a.userId === actor.actorId &&
+              a.charterId === charter.id &&
+              a.charterVersion === charter.version,
+          );
+        if (existing) {
+          return this.charterAcceptanceView(existing, false);
+        }
+        const expiresAt =
+          dto.expiresAt ??
+          charter.expiresAt ??
+          new Date(now.getTime() + DEFAULT_ACCEPTANCE_TTL_MS).toISOString();
+        if (new Date(expiresAt).getTime() <= now.getTime()) {
+          throw new ValidationDomainException(
+            'expiresAt must be in the future',
+          );
+        }
+        const record: CharterAcceptanceRecord = {
+          id: this.repository.newId(),
+          tenantId,
+          charterId: charter.id,
+          charterVersion: charter.version,
+          charterHash: charter.contentHash,
+          userId: actor.actorId,
+          acceptedAt: now.toISOString(),
+          expiresAt,
+          intentNonce: nonce,
+        };
+        this.repository.putCharterAcceptance(record);
+        this.usedIntentNonces.add(nonceKey);
+        return this.charterAcceptanceView(record, true);
+      },
+    );
+  }
+
+  /** Reads an acceptance. Only the accepting participant or an admin may read it. */
+  getCharterAcceptance(
+    actorInput: ConductActor | undefined,
+    tenantId: string,
+    acceptanceId: string,
+  ): CharterAcceptanceView {
+    const actor = this.assertActor(actorInput, tenantId);
+    const record = this.repository.getCharterAcceptance(tenantId, acceptanceId);
+    if (!record) {
+      throw new ResourceNotFoundException(
+        'Charter acceptance not found',
+        ErrorCode.RES_CHARTER_ACCEPTANCE_NOT_FOUND,
+      );
+    }
+    if (record.userId !== actor.actorId) {
+      this.assertAdmin(actor);
+    }
+    return this.charterAcceptanceView(record, false);
+  }
+
+  /** Lists acceptances for a charter. Admin-only; tenant scoped. */
+  listCharterAcceptances(
+    actorInput: ConductActor | undefined,
+    tenantId: string,
+    charterId: string,
+  ): CharterAcceptanceView[] {
+    this.assertAdmin(this.assertActor(actorInput, tenantId));
+    this.requireCurrentCharter(tenantId, charterId);
+    return this.repository
+      .listCharterAcceptances(tenantId)
+      .filter((a) => a.charterId === charterId)
+      .map((a) => this.charterAcceptanceView(a, false));
+  }
+
+  /** Enforcement hook: resolves when the user holds a live acceptance for the current charter. */
+  assertCharterAccepted(tenantId: string, userId: string, charterId: string): void {
+    const charter = this.requireCurrentCharter(tenantId, charterId);
+    const now = Date.now();
+    const accepted = this.repository
+      .listCharterAcceptances(tenantId)
+      .some(
+        (a) =>
+          a.userId === userId &&
+          a.charterId === charter.id &&
+          a.charterVersion === charter.version &&
+          a.charterHash === charter.contentHash &&
+          new Date(a.expiresAt).getTime() > now,
+      );
+    if (!accepted) {
+      throw new BusinessRuleException(
+        'The current charter must be accepted first',
+        ErrorCode.BIZ_CHARTER_ACCEPTANCE_REQUIRED,
+        { charterVersion: charter.version },
+      );
+    }
+  }
+
+  private requireCurrentCharter(
+    tenantId: string,
+    charterId: string,
+  ): CharterRecord {
+    const charter = this.repository.getCharter(tenantId, charterId);
+    if (!charter) {
+      throw new ResourceNotFoundException(
+        'Charter not found',
+        ErrorCode.RES_CHARTER_NOT_FOUND,
+      );
+    }
+    return charter;
+  }
+
+  private charterAcceptanceView(
+    a: CharterAcceptanceRecord,
+    created: boolean,
+  ): CharterAcceptanceView {
+    return {
+      id: a.id,
+      charterId: a.charterId,
+      charterVersion: a.charterVersion,
+      charterHash: a.charterHash,
+      userId: a.userId,
+      acceptedAt: a.acceptedAt,
+      expiresAt: a.expiresAt,
+      created,
+    };
+  }
+
   // ── Internals ─────────────────────────────────────────────────────────────
 
   private currentPolicy(tenantId: string): ConductPolicyRecord | undefined {
@@ -581,6 +771,8 @@ export class CapstoneConductService {
     };
   }
 }
+
+const DEFAULT_ACCEPTANCE_TTL_MS = 1000 * 60 * 60 * 24 * 30;
 
 function hash(value: string): string {
   return createHash('sha256').update(value).digest('hex');

@@ -49,7 +49,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
     }
     const requestHash = crypto
       .createHash('sha256')
-      .update(`${req.method}:${req.path}:${JSON.stringify(req.body ?? {})}`)
+      .update(`${req.method}:${req.path}:${this.stableStringify(req.body ?? {})}`)
       .digest('hex');
 
     return from(
@@ -80,5 +80,20 @@ export class IdempotencyInterceptor implements NestInterceptor {
         );
       }),
     );
+  }
+
+  /** Deterministic JSON serialization so key ordering cannot alter the request hash. */
+  private stableStringify(value: unknown): string {
+    if (value === null || typeof value !== 'object') {
+      return JSON.stringify(value) ?? 'null';
+    }
+    if (Array.isArray(value)) {
+      return `[${value.map((item) => this.stableStringify(item)).join(',')}]`;
+    }
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, v]) => v !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([k, v]) => `${JSON.stringify(k)}:${this.stableStringify(v)}`);
+    return `{${entries.join(',')}}`;
   }
 }
