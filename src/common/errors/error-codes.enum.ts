@@ -607,4 +607,24 @@ export enum ErrorCode {
   RES_CONDUCT_POLICY_NOT_FOUND = 'RES_CONDUCT_POLICY_NOT_FOUND',
   /** The requested conduct breach reference was not found. */
   RES_CONDUCT_BREACH_NOT_FOUND = 'RES_CONDUCT_BREACH_NOT_FOUND',
+
+  // ── Project charter amendments (CAPSTONE-052) ───────────────────────────
+  /** The active charter (or amendment) was not found in the addressed tenant. */
+  RES_CHARTER_AMENDMENT_NOT_FOUND = 'RES_CHARTER_AMENDMENT_NOT_FOUND',
+  /** The amendment lifecycle transition is not permitted from its current status. */
+  BIZ_CHARTER_AMENDMENT_INVALID_TRANSITION = 'BIZ_CHARTER_AMENDMENT_INVALID_TRANSITION',
+  /** The amendment was proposed against a charter version that is no longer current. */
+  BIZ_CHARTER_AMENDMENT_STALE_BASE = 'BIZ_CHARTER_AMENDMENT_STALE_BASE',
+  /** The amendment revision changed between read and write; reload and retry. */
+  BIZ_CHARTER_AMENDMENT_STALE_REVISION = 'BIZ_CHARTER_AMENDMENT_STALE_REVISION',
+  /** The proposer may not approve their own amendment. */
+  BIZ_CHARTER_AMENDMENT_SELF_APPROVAL = 'BIZ_CHARTER_AMENDMENT_SELF_APPROVAL',
+  /** This approver has already recorded a decision on the amendment. */
+  BIZ_CHARTER_AMENDMENT_ALREADY_DECIDED = 'BIZ_CHARTER_AMENDMENT_ALREADY_DECIDED',
+  /** The amendment cannot take effect before its effective date. */
+  BIZ_CHARTER_AMENDMENT_NOT_YET_EFFECTIVE = 'BIZ_CHARTER_AMENDMENT_NOT_YET_EFFECTIVE',
+  /** The effective date is invalid or in the past. */
+  VAL_CHARTER_AMENDMENT_EFFECTIVE_DATE = 'VAL_CHARTER_AMENDMENT_EFFECTIVE_DATE',
+  /** An open amendment already covers one of the proposed sections. */
+  BIZ_CHARTER_AMENDMENT_SECTION_CONFLICT = 'BIZ_CHARTER_AMENDMENT_SECTION_CONFLICT',
 }
