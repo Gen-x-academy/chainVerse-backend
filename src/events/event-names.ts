@@ -110,6 +110,21 @@ export const DomainEvents = {
   /** Fired after a library item is returned and a receipt is created. */
   LIBRARY_RETURN_RECEIPT_CREATED: 'library.return.receipt_created',
 
+  /** Fired once when a capstone proposal submission commits atomically (CAPSTONE-038). */
+  CAPSTONE_PROPOSAL_SUBMITTED: 'capstone.proposal.submitted',
+
+  /** Fired once when a capstone proposal is withdrawn before its configured cutoff (CAPSTONE-039). */
+  CAPSTONE_PROPOSAL_WITHDRAWN: 'capstone.proposal.withdrawn',
+
+  /** Fired once when a withdrawn capstone proposal is resubmitted as a linked revision (CAPSTONE-039). */
+  CAPSTONE_PROPOSAL_RESUBMITTED: 'capstone.proposal.resubmitted',
+
+  /** Fired when a participant's proposal history or status timeline is accessed (CAPSTONE-040). */
+  CAPSTONE_PROPOSAL_TIMELINE_ACCESSED: 'capstone.proposal.timeline-accessed',
+
+  /** Fired when a participant workload limit (concurrent projects, weekly time, team size, supervision capacity) is enforced (CAPSTONE-046). */
+  CAPSTONE_WORKLOAD_LIMIT_ENFORCED: 'capstone.workload.limit-enforced',
+
   /** Fired when a project team formation request is created (CAPSTONE-041). */
   CAPSTONE_TEAM_FORMATION_REQUEST_CREATED:
     'capstone.team-formation-request.created',
