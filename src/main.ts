@@ -76,11 +76,23 @@ async function bootstrap() {
   if (process.env.NODE_ENV !== 'production') {
     const config = new DocumentBuilder()
       .setTitle('ChainVerse API')
-      .setDescription('ChainVerse backend REST API documentation')
+      .setDescription(
+        [
+          'ChainVerse backend REST API documentation.',
+          '',
+          'CAPSTONE-050 (Governance): charter acceptance records explicit participant approvals ',
+          'with actor, charter hash, version, timestamp, expiry and replay-resistant intent. ',
+          'Endpoints are deny-by-default, tenant-scoped, and audit records never contain private payloads.',
+        ].join(''),
+      )
       .setVersion('1.0')
       .addBearerAuth(
         { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
         'access-token',
+      )
+      .addTag(
+        'Charter Acceptance',
+        'CAPSTONE-050 — record and query explicit charter acceptance (actor, charter hash, version, timestamp, expiry, replay-resistant intent).',
       )
       .build();
 

@@ -590,6 +590,72 @@ export class ReviewOutcomesService {
     return await Promise.resolve(this.repository.listAudit(actor.tenantId));
   }
 
+  /**
+   * Reports whether a team member has review-outcome history that must be
+   * protected before a membership removal or role change is applied.
+   *
+   * The check is tenant-scoped and returns only identifiers/counts so callers
+   * can enforce deny-by-default membership rules without exposing private
+   * proposal payloads or review content.
+   */
+  async getMembershipProtection(
+    actor: ActorContext,
+    userId: string,
+  ): Promise<Record<string, unknown>> {
+    this.authorize(actor, 'list_audit');
+    if (!userId) {
+      throw new BadRequestException('USER_ID_REQUIRED');
+    }
+    const tenantId = actor.tenantId;
+    const ownedProposalIds = this.repository.proposals
+      .values(tenantId)
+      .filter((proposal) => proposal.ownerId === userId)
+      .map((proposal) => proposal.proposalId);
+    const submittedReviewIds = this.repository.reviews
+      .values(tenantId)
+      .filter((review) => review.reviewerId === userId)
+      .map((review) => review.reviewId);
+    const ownedDeliverableIds = this.repository.deliverables
+      .values(tenantId)
+      .filter((deliverable) => deliverable.submitterId === userId)
+      .map((deliverable) => deliverable.deliverableId);
+    const submittedDeliverableReviewIds = this.repository.deliverableReviews
+      .values(tenantId)
+      .filter((review) => review.reviewerId === userId)
+      .map((review) => review.reviewId);
+    const pendingRevisionRequestIds = this.repository.revisionRequests
+      .values(tenantId)
+      .filter(
+        (request) =>
+          request.requesterId === userId && request.status === 'pending',
+      )
+      .map((request) => request.revisionRequestId);
+    const blockingReasons: string[] = [];
+    if (ownedProposalIds.length > 0) blockingReasons.push('OWNS_PROPOSALS');
+    if (submittedReviewIds.length > 0) blockingReasons.push('SUBMITTED_REVIEWS');
+    if (ownedDeliverableIds.length > 0) blockingReasons.push('OWNS_DELIVERABLES');
+    if (submittedDeliverableReviewIds.length > 0) {
+      blockingReasons.push('SUBMITTED_DELIVERABLE_REVIEWS');
+    }
+    if (pendingRevisionRequestIds.length > 0) {
+      blockingReasons.push('PENDING_REVISION_REQUESTS');
+    }
+    return {
+      userId,
+      tenantId,
+      canRemove: blockingReasons.length === 0,
+      canChangeRole: blockingReasons.length === 0,
+      blockingReasons,
+      counts: {
+        ownedProposals: ownedProposalIds.length,
+        submittedReviews: submittedReviewIds.length,
+        ownedDeliverables: ownedDeliverableIds.length,
+        submittedDeliverableReviews: submittedDeliverableReviewIds.length,
+        pendingRevisionRequests: pendingRevisionRequestIds.length,
+      },
+    };
+  }
+
   private async mutate<T extends Record<string, unknown>>(
     actor: ActorContext,
     operation: Operation,

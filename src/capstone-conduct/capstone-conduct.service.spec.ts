@@ -432,4 +432,166 @@ describe('CapstoneConductService', () => {
       expect(() => service.getAudit(student, tenantId)).toThrow();
     });
   });
+
+  describe('charter acceptance (CAPSTONE-050)', () => {
+    const charterHash = 'b'.repeat(64);
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    const staleExpiry = new Date(Date.now() - 60 * 1000).toISOString();
+
+    const accept = (
+      actor: ConductActor | undefined,
+      key: string,
+      extra: object = {},
+    ) =>
+      service.acceptCharter(actor, tenantId, {
+        idempotencyKey: key,
+        charterId: 'charter-1',
+        charterVersion: 1,
+        charterHash,
+        expiresAt,
+        ...extra,
+      });
+
+    it('derives the accepting actor from the authenticated principal', async () => {
+      const record = await accept(student, 'charter-key-0001');
+      expect(record.actorId).toBe('stu-1');
+      expect(record.tenantId).toBe(tenantId);
+      expect(record.charterHash).toBe(charterHash);
+      expect(record.charterVersion).toBe(1);
+      expect(record.acceptedAt).toBeInstanceOf(Date);
+      expect(record.expiresAt).toBeInstanceOf(Date);
+      expect(record.created).toBe(true);
+    });
+
+    it('rejects a mismatched charter hash or version', async () => {
+      await expect(
+        accept(student, 'charter-key-0001', {
+          charterHash: 'c'.repeat(64),
+        }),
+      ).rejects.toMatchObject({
+        response: { errorCode: 'BIZ_CHARTER_HASH_MISMATCH' },
+      });
+      await expect(
+        accept(student, 'charter-key-0002', { charterVersion: 2 }),
+      ).rejects.toMatchObject({
+        response: { errorCode: 'BIZ_CHARTER_VERSION_MISMATCH' },
+      });
+    });
+
+    it('rejects an already-expired acceptance window', async () => {
+      await expect(
+        accept(student, 'charter-key-0001', { expiresAt: staleExpiry }),
+      ).rejects.toMatchObject({
+        response: { errorCode: 'BIZ_CHARTER_ACCEPTANCE_EXPIRED' },
+      });
+    });
+
+    it('rejects invalid input such as a malformed hash', async () => {
+      await expect(
+        accept(student, 'charter-key-0001', { charterHash: 'not-a-hash' }),
+      ).rejects.toMatchObject({
+        response: { errorCode: 'VAL_INVALID_INPUT' },
+      });
+    });
+
+    it('denies anonymous, cross-tenant, and non-participant actors', async () => {
+      await expect(
+        accept(undefined, 'charter-key-0001'),
+      ).rejects.toMatchObject({
+        response: { errorCode: 'AUTH_INSUFFICIENT_PERMISSIONS' },
+      });
+      await expect(
+        accept({ ...student, tenantId: 'tenant-b' }, 'charter-key-0002'),
+      ).rejects.toMatchObject({
+        response: { errorCode: 'AUTH_INSUFFICIENT_PERMISSIONS' },
+      });
+      await expect(
+        accept({ actorId: 'guest-1', tenantId, roles: [] }, 'charter-key-0003'),
+      ).rejects.toMatchObject({
+        response: { errorCode: 'AUTH_INSUFFICIENT_PERMISSIONS' },
+      });
+    });
+
+    it('rejects stale lifecycle transitions for an accepted charter', async () => {
+      const record = await accept(student, 'charter-key-0001');
+      await expect(
+        service.transitionCharterAcceptance(admin, tenantId, record.id, {
+          idempotencyKey: 'charter-transition-01',
+          status: 'revoked',
+        }),
+      ).resolves.toMatchObject({ status: 'revoked' });
+      await expect(
+        service.transitionCharterAcceptance(admin, tenantId, record.id, {
+          idempotencyKey: 'charter-transition-02',
+          status: 'accepted',
+        }),
+      ).rejects.toMatchObject({
+        response: { errorCode: 'BIZ_CHARTER_INVALID_TRANSITION' },
+      });
+    });
+
+    it('prevents duplicate acceptance under concurrent submissions', async () => {
+      const results = await Promise.all(
+        ['charter-key-0001', 'charter-key-0002', 'charter-key-0003'].map((k) =>
+          accept(student, k),
+        ),
+      );
+      expect(results.filter((r) => r.created)).toHaveLength(1);
+      expect(new Set(results.map((r) => r.id)).size).toBe(1);
+    });
+
+    it('replays identical retries and rejects key reuse with a different payload', async () => {
+      const first = await accept(student, 'charter-key-0001');
+      expect(await accept(student, 'charter-key-0001')).toEqual(first);
+      await expect(
+        accept(student, 'charter-key-0001', { charterVersion: 2 }),
+      ).rejects.toMatchObject({
+        response: { errorCode: 'BIZ_IDEMPOTENCY_KEY_REUSED' },
+      });
+    });
+
+    it('isolates charter acceptances per tenant', async () => {
+      const record = await accept(student, 'charter-key-0001');
+      const otherAdmin: ConductActor = {
+        actorId: 'a2',
+        tenantId: 'tenant-b',
+        roles: ['admin'],
+      };
+      expect(() =>
+        service.getCharterAcceptance(otherAdmin, 'tenant-b', record.id),
+      ).toThrow(
+        expect.objectContaining({
+          response: expect.objectContaining({
+            errorCode: 'RES_CHARTER_ACCEPTANCE_NOT_FOUND',
+          }),
+        }),
+      );
+      expect(service.listCharterAcceptances(otherAdmin, 'tenant-b')).toEqual(
+        [],
+      );
+    });
+
+    it('minimizes audit payloads for charter acceptance', async () => {
+      await accept(student, 'charter-key-0001');
+      const entries = service.getAudit(admin, tenantId);
+      const serialized = JSON.stringify(entries);
+      expect(serialized).not.toContain(charterHash);
+      expect(serialized).not.toContain('stu-1');
+      expect(entries.map((e) => e.action)).toContain('charter.accept');
+      expect(audit.snapshot('tenant-b')).toEqual([]);
+    });
+
+    it('surfaces dependency failures without persisting a partial acceptance', async () => {
+      const failingRepo = new CapstoneConductRepository();
+      jest
+        .spyOn(failingRepo, 'saveCharterAcceptance')
+        .mockRejectedValueOnce(new Error('db unavailable'));
+      service = new CapstoneConductService(failingRepo, audit);
+      await expect(accept(student, 'charter-key-0001')).rejects.toBeDefined();
+      expect(service.listCharterAcceptances(admin, tenantId)).toEqual([]);
+      expect(service.getAudit(admin, tenantId).map((e) => e.outcome)).toContain(
+        'failed',
+      );
+    });
+  });
 });

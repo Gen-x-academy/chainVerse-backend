@@ -103,6 +103,10 @@ export const envValidationSchema = Joi.object({
     .min(60000)
     .default(86400000),
   TEAM_REMATCH_SWEEPER_INTERVAL_MS: Joi.number().integer().min(0).default(60000),
+  // ── Team membership background jobs ───────────────────────────────────────
+  TEAM_MEMBERSHIP_JOBS_ENABLED: Joi.boolean().default(false),
+  TEAM_MEMBERSHIP_RECONCILIATION_INTERVAL_MS: Joi.number().integer().min(60000).default(900000),
+  TEAM_MEMBERSHIP_NOTIFICATION_BATCH_SIZE: Joi.number().integer().min(1).max(1000).default(100),
 }).options({ allowUnknown: true });
 import {
   IsString,
@@ -375,6 +379,11 @@ export class EnvironmentVariables {
   @Max(720)
   @Transform(({ value }) => parseInt(value, 10) || 48)
   TEAM_REMATCH_REMINDER_LEAD_HOURS?: number = 48;
+  // Team membership background processing
+  @IsOptional()
+  @IsBoolean()
+  @Transform(({ value }) => value === 'true')
+  TEAM_MEMBERSHIP_JOBS_ENABLED?: boolean = false;
 
   @IsOptional()
   @IsNumber()
@@ -387,4 +396,13 @@ export class EnvironmentVariables {
   @Min(0)
   @Transform(({ value }) => parseInt(value, 10) || 60000)
   TEAM_REMATCH_SWEEPER_INTERVAL_MS?: number = 60000;
+  @Transform(({ value }) => parseInt(value, 10) || 900000)
+  TEAM_MEMBERSHIP_RECONCILIATION_INTERVAL_MS?: number = 900000;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  @Max(1000)
+  @Transform(({ value }) => parseInt(value, 10) || 100)
+  TEAM_MEMBERSHIP_NOTIFICATION_BATCH_SIZE?: number = 100;
 }

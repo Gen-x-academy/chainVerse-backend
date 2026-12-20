@@ -29,6 +29,11 @@ import {
   RecordBreachDto,
   TransitionBreachDto,
 } from './dto/capstone-conduct.dto';
+import {
+  ListCharterAcceptancesQueryDto,
+  RecordCharterAcceptanceDto,
+  TransitionCharterDto,
+} from './dto/charter-acceptance.dto';
 
 @ApiTags('Capstone Code of Conduct')
 @ApiBearerAuth('access-token')
@@ -199,6 +204,128 @@ export class CapstoneConductController {
       this.actor(tenantId, user),
       tenantId,
       breachId,
+      dto,
+    );
+  }
+
+  @Post('charters/:charterId/acceptances')
+  @ApiOperation({
+    summary: 'Record charter acceptance as the caller (CAPSTONE-050)',
+    description:
+      'Self-service only. Captures an explicit participant approval bound to the actor, charter hash, version, timestamp, expiry and a replay-resistant intent key. Repeating the same intent key returns the original acceptance with created=false; reusing a key with a different payload fails with BIZ_IDEMPOTENCY_KEY_REUSED.',
+  })
+  @ApiParam({ name: 'charterId', description: 'Charter being accepted' })
+  @ApiResponse({
+    status: 201,
+    description: 'Acceptance recorded or replayed',
+  })
+  @ApiResponse({ status: 400, description: 'VAL_INVALID_INPUT' })
+  @ApiResponse({ status: 403, description: 'AUTH_INSUFFICIENT_PERMISSIONS' })
+  @ApiResponse({ status: 404, description: 'RES_CHARTER_NOT_FOUND' })
+  @ApiResponse({
+    status: 409,
+    description: 'BIZ_IDEMPOTENCY_KEY_REUSED | RES_ALREADY_EXISTS',
+  })
+  @ApiResponse({
+    status: 422,
+    description:
+      'BIZ_CHARTER_STALE_VERSION | BIZ_CHARTER_HASH_MISMATCH | BIZ_CHARTER_ACCEPTANCE_EXPIRED | BIZ_CHARTER_INVALID_TRANSITION',
+  })
+  recordCharterAcceptance(
+    @Param('tenantId') tenantId: string,
+    @Param('charterId') charterId: string,
+    @CurrentUser() user: Record<string, unknown> | undefined,
+    @Body() dto: RecordCharterAcceptanceDto,
+  ) {
+    return this.service.recordCharterAcceptance(
+      this.actor(tenantId, user),
+      tenantId,
+      charterId,
+      dto,
+    );
+  }
+
+  @Get('charters/:charterId/acceptances/status')
+  @ApiOperation({
+    summary: 'Charter acceptance standing for the caller (CAPSTONE-050)',
+    description:
+      'Defaults to the caller. Reading another participant requires admin/moderator. Reports whether the caller has a current, non-expired acceptance for the active charter version.',
+  })
+  @ApiParam({ name: 'charterId', description: 'Charter to inspect' })
+  @ApiQuery({ name: 'userId', required: false })
+  @ApiResponse({ status: 403, description: 'AUTH_INSUFFICIENT_PERMISSIONS' })
+  @ApiResponse({ status: 404, description: 'RES_CHARTER_NOT_FOUND' })
+  @ApiResponse({
+    status: 422,
+    description: 'BIZ_CHARTER_STALE_VERSION | BIZ_CHARTER_ACCEPTANCE_EXPIRED',
+  })
+  charterAcceptanceStatus(
+    @Param('tenantId') tenantId: string,
+    @Param('charterId') charterId: string,
+    @CurrentUser() user: Record<string, unknown> | undefined,
+    @Query('userId') userId?: string,
+  ) {
+    return this.service.getCharterAcceptanceStatus(
+      this.actor(tenantId, user),
+      tenantId,
+      charterId,
+      userId,
+    );
+  }
+
+  @Get('charters/:charterId/acceptances')
+  @ApiOperation({
+    summary: 'List charter acceptances (admin/moderator)',
+    description:
+      'Admin/moderator only. Returns minimized acceptance metadata (actor, charter hash, version, timestamps) without private payloads.',
+  })
+  @ApiParam({ name: 'charterId', description: 'Charter to inspect' })
+  @ApiResponse({ status: 403, description: 'AUTH_INSUFFICIENT_PERMISSIONS' })
+  @ApiResponse({ status: 404, description: 'RES_CHARTER_NOT_FOUND' })
+  listCharterAcceptances(
+    @Param('tenantId') tenantId: string,
+    @Param('charterId') charterId: string,
+    @CurrentUser() user: Record<string, unknown> | undefined,
+    @Query() query: ListCharterAcceptancesQueryDto,
+  ) {
+    return this.service.listCharterAcceptances(
+      this.actor(tenantId, user),
+      tenantId,
+      charterId,
+      query,
+    );
+  }
+
+  @Post('charters/:charterId/transitions')
+  @ApiOperation({
+    summary: 'Move a charter through its lifecycle (CAPSTONE-050)',
+    description:
+      'Admin/moderator only. Rejects stale versions, expired acceptances and invalid transitions with stable error codes; concurrent transitions are serialized so side effects are not duplicated.',
+  })
+  @ApiParam({ name: 'charterId', description: 'Charter to transition' })
+  @ApiResponse({ status: 200, description: 'Charter transitioned' })
+  @ApiResponse({ status: 400, description: 'VAL_INVALID_INPUT' })
+  @ApiResponse({ status: 403, description: 'AUTH_INSUFFICIENT_PERMISSIONS' })
+  @ApiResponse({ status: 404, description: 'RES_CHARTER_NOT_FOUND' })
+  @ApiResponse({
+    status: 409,
+    description: 'BIZ_IDEMPOTENCY_KEY_REUSED | RES_ALREADY_EXISTS',
+  })
+  @ApiResponse({
+    status: 422,
+    description:
+      'BIZ_CHARTER_INVALID_TRANSITION | BIZ_CHARTER_STALE_VERSION | BIZ_CHARTER_ACCEPTANCE_EXPIRED | BIZ_CHARTER_ACCEPTANCE_REQUIRED',
+  })
+  transitionCharter(
+    @Param('tenantId') tenantId: string,
+    @Param('charterId') charterId: string,
+    @CurrentUser() user: Record<string, unknown> | undefined,
+    @Body() dto: TransitionCharterDto,
+  ) {
+    return this.service.transitionCharter(
+      this.actor(tenantId, user),
+      tenantId,
+      charterId,
       dto,
     );
   }
