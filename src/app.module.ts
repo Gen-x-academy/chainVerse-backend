@@ -27,6 +27,7 @@ import { SessionService } from './session/session.service';
 import { StreakModule } from './session/streak.module';
 import { ProjectFundingModule } from './project-funding/project-funding.module';
 import { CapstoneConductModule } from './capstone-conduct/capstone-conduct.module';
+import { CapstoneGuardianConsentModule } from './capstone-guardian-consent/capstone-guardian-consent.module';
 import { CharterAcceptanceModule } from './capstone-conduct/charter-acceptance/charter-acceptance.module';
 import { ProjectMilestonesModule } from './project-milestones/project-milestones.module';
 
@@ -133,6 +134,8 @@ import { ProjectWorkspaceModule } from './project-workspace/project-workspace.mo
 import { WorkBreakdownModule } from './work-breakdown/work-breakdown.module';
 // Project Charters (CAPSTONE-049)
 import { ProjectChartersModule } from './project-charters/project-charters.module';
+// Project charter amendments (CAPSTONE-052)
+import { CharterAmendmentsModule } from './project-charter-amendments/charter-amendments.module';
 // Team rematching workflow (CAPSTONE-048)
 import { TeamRematchingModule } from './team-rematching/team-rematching.module';
 // Capstone proposals (CAPSTONE-038/039/040/046)
@@ -311,11 +314,13 @@ import { CareerWorkspaceModule } from './career-workspace/career-workspace.modul
     ProjectFundingModule,
     ProjectMilestonesModule,
     CapstoneConductModule,
+    CapstoneGuardianConsentModule,
     CharterAcceptanceModule,
     MentorshipOperationsModule,
     ProjectWorkspaceModule,
     WorkBreakdownModule,
     ProjectChartersModule,
+    CharterAmendmentsModule,
     TeamRematchingModule,
     CapstoneProposalModule,
     ProjectTeamsModule,
