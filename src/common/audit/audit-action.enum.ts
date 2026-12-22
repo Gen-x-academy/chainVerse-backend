@@ -45,6 +45,8 @@ export enum AuditAction {
   CAREER_REFERENCE_CANCELLED = 'career_reference.cancelled',
   CAREER_REFERENCE_RESPONDED = 'career_reference.responded',
   CAREER_REFERENCE_EXPIRED = 'career_reference.expired',
+  CAREER_DISPUTE_CHANGED = 'career_dispute.changed',
+  CAREER_DISPUTE_READ = 'career_dispute.read',
   CAREER_SKILL_CREATED = 'career_skill.created',
   CAREER_SKILL_UPDATED = 'career_skill.updated',
   CAREER_SKILL_DEPRECATED = 'career_skill.deprecated',
