@@ -163,6 +163,7 @@ import { CareerModule } from './career/career.module';
 import { CareerEmployerModule } from './career-employer/career-employer.module';
 import { CareerVerificationModule } from './career-verification/career-verification.module';
 import { CareerWorkspaceModule } from './career-workspace/career-workspace.module';
+import { CareerReferralModule } from './career-referral/career-referral.module';
 
 @Module({
   imports: [
@@ -342,6 +343,7 @@ import { CareerWorkspaceModule } from './career-workspace/career-workspace.modul
     CareerEmployerModule,
     CareerVerificationModule,
     CareerWorkspaceModule,
+    CareerReferralModule,
   ],
   controllers: [AppController],
   providers: [

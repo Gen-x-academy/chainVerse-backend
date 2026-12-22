@@ -67,6 +67,17 @@ export enum AuditAction {
   CAREER_EMPLOYER_TEAM_ACCEPTED = 'career_employer_team.accepted',
   CAREER_EMPLOYER_TEAM_REVOKED = 'career_employer_team.revoked',
 
+  // Career referral rewards (src/career-referral — CAREER-135)
+  CAREER_REFERRAL_PROGRAMME_UPSERTED = 'career_referral_programme.upserted',
+  CAREER_REFERRAL_REWARD_RESERVED = 'career_referral_reward.reserved',
+  CAREER_REFERRAL_PLACEMENT_CONFIRMED = 'career_referral_reward.placement_confirmed',
+  CAREER_REFERRAL_CONDITIONS_MET = 'career_referral_reward.conditions_met',
+  CAREER_REFERRAL_REWARD_SETTLED = 'career_referral_reward.settled',
+  CAREER_REFERRAL_REWARD_REFUNDED = 'career_referral_reward.refunded',
+  CAREER_REFERRAL_REWARD_EXPIRED = 'career_referral_reward.expired',
+  CAREER_REFERRAL_DISPUTE_OPENED = 'career_referral_dispute.opened',
+  CAREER_REFERRAL_DISPUTE_RESOLVED = 'career_referral_dispute.resolved',
+
   // Mentorship delivery and scoped staffing (src/mentorship)
   MENTORSHIP_PROGRAM_CREATED = 'mentorship_program.created',
   MENTORSHIP_PROGRAM_UPDATED = 'mentorship_program.updated',
