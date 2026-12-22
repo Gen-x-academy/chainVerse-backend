@@ -49,7 +49,11 @@ export class ReferralRewardProgramme {
   challengeWindowHours!: number;
 
   /** Rounding mode for fee and net-amount computation. */
-  @Prop({ required: true, enum: Object.values(RewardRoundingMode) })
+  @Prop({
+    required: true,
+    type: String,
+    enum: Object.values(RewardRoundingMode),
+  })
   roundingMode!: RewardRoundingMode;
 
   /** Payer wallet / account address (never logged in public events). */
