@@ -48,6 +48,7 @@ import { Tutor, TutorSchema } from '../tutor/schemas/tutor.schema';
     CareerProfileService,
     SkillTaxonomyService,
     ProfessionalReferenceService,
+    CareerReferenceCryptoService,
   ],
 })
 export class CareerModule {}
