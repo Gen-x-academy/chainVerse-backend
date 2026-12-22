@@ -2,7 +2,7 @@
 
 Least-privilege authorization for the Career Launchpad / Talent
 Marketplace. The executable source of truth is
-`src/career/access/career-access.ts` (matrix version 1); route-level
+`src/career/access/career-access.ts` (matrix version 2); route-level
 enforcement is `CareerPermissionGuard` +
 `@RequireCareerPermission(...)` in
 `src/career/access/career-permission.guard.ts`.
@@ -18,6 +18,7 @@ means denied — including for administrators.
 | `profile:read`                                | own     | own            | assigned     | tenant    | tenant         | assigned    | —        | platform  | —             | platform      |
 | `profile:update` / `profile:publish`          | own     | own            | —            | —         | —              | —           | —        | —         | —             | —             |
 | `application:create` / `application:withdraw` | own     | own            | —            | —         | —              | —           | —        | —         | —             | —             |
+| `reference:request`                         | own     | own            | —            | —         | —              | —           | —        | —         | —             | —             |
 | `application:read`                            | own     | own            | assigned     | tenant    | tenant         | assigned    | tenant   | platform  | —             | —             |
 | `application:review`                          | —       | —              | —            | tenant    | tenant         | —           | —        | —         | —             | —             |
 | `application:decide`                          | —       | —              | —            | —         | tenant         | —           | —        | —         | —             | —             |
@@ -130,6 +131,11 @@ create a new assignment so actor, reason, time, and version history
   and matrix version only.
 - Audit access (`audit:read`) does not grant access to the underlying
   private payload.
+- Professional reference requests require an active personal candidate or
+  alumni profile and explicit consent. Referee contact is encrypted and never
+  returned through candidate APIs; active opportunity requests must match an
+  active opportunity in the employer tenant. See
+  `docs/career-references.md` for lifecycle and privacy contracts.
 
 ## Dependencies, migration, rollout
 

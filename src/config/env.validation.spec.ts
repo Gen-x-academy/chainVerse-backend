@@ -144,6 +144,29 @@ describe('envValidationSchema', () => {
         expect(rejected.error).toBeDefined();
       });
     });
+
+    describe('Career reference secrets', () => {
+      it('accepts unset Career keys outside production', () => {
+        const { error } = validate({
+          ...VALID_BASE,
+          CAREER_REFERENCE_ENCRYPTION_KEY: '',
+          CAREER_REFERENCE_INTENT_SECRET: '',
+          CAREER_REFERENCE_PUBLIC_URL: '',
+        });
+        expect(error).toBeUndefined();
+      });
+
+      it('requires Career encryption, intent, and public URL configuration in production', () => {
+        const { error } = validate({
+          ...VALID_BASE,
+          NODE_ENV: 'production',
+        });
+        const messages = error?.details.map((detail) => detail.message).join(' ');
+        expect(messages).toMatch(/CAREER_REFERENCE_ENCRYPTION_KEY/);
+        expect(messages).toMatch(/CAREER_REFERENCE_INTENT_SECRET/);
+        expect(messages).toMatch(/CAREER_REFERENCE_PUBLIC_URL/);
+      });
+    });
   });
 
   // ── Unknown OS variables are allowed ────────────────────────────────────
