@@ -60,6 +60,7 @@ export class ReferralReward {
 
   @Prop({
     required: true,
+    type: String,
     enum: Object.values(ReferralRewardStatus),
     index: true,
   })
