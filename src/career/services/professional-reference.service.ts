@@ -336,6 +336,50 @@ export class ProfessionalReferenceService {
     return this.toSafeView(updated);
   }
 
+  /**
+   * CAREER-136 remedy: cancel a reference by dispute decision. Idempotent;
+   * returns false when the request had already ended some other way.
+   */
+  async cancelForDispute(
+    id: string,
+    auditContext: AuditContext,
+  ): Promise<boolean> {
+    const before = await this.referenceModel
+      .findOneAndUpdate(
+        {
+          _id: id,
+          status: {
+            $in: [
+              ProfessionalReferenceStatus.PENDING,
+              ProfessionalReferenceStatus.ACCEPTED,
+            ],
+          },
+        },
+        {
+          $set: { status: ProfessionalReferenceStatus.CANCELLED },
+          $unset: { activeDedupeKey: 1, encryptedContact: 1 },
+        },
+        { returnDocument: 'before' },
+      )
+      .exec();
+    if (!before) {
+      return Boolean(
+        await this.referenceModel
+          .exists({ _id: id, status: ProfessionalReferenceStatus.CANCELLED })
+          .exec(),
+      );
+    }
+    await this.audit.record({
+      action: AuditAction.CAREER_REFERENCE_CANCELLED,
+      context: auditContext,
+      target: { type: 'career_professional_reference', id },
+      before: { status: before.status },
+      after: { status: ProfessionalReferenceStatus.CANCELLED },
+      reason: 'career_dispute',
+    });
+    return true;
+  }
+
   async inspectIntent(intent: string): Promise<RefereeDisclosure> {
     const verified = this.crypto.verifyIntent(intent);
     if (!verified) throw this.unavailableIntent();

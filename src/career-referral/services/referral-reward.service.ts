@@ -21,6 +21,7 @@ import {
   ReferralRewardProgrammeDocument,
 } from '../schemas/referral-reward-programme.schema';
 import {
+  ReferralDisputeReason,
   ReferralRewardStatus,
   canTransitionReward,
   rewardSourcesOf,
@@ -727,6 +728,158 @@ export class ReferralRewardService {
     });
 
     return toRewardView(updated);
+  }
+
+  // ── CAREER-136 dispute integration (callers authorize the decision) ───────
+
+  /**
+   * Freeze a reserved reward for a career dispute. Idempotent per dispute id;
+   * returns false when the reward cannot be frozen (settled, releasing, or
+   * held by another dispute).
+   */
+  async holdForDispute(
+    tenantId: string,
+    rewardId: string,
+    disputeId: string,
+    reason: ReferralDisputeReason,
+    context: AuditContext,
+  ): Promise<boolean> {
+    const now = new Date();
+    const held = await this.rewardModel
+      .findOneAndUpdate(
+        {
+          _id: rewardId,
+          tenantId,
+          status: ReferralRewardStatus.RESERVED,
+          'activeDispute.disputeId': { $ne: disputeId },
+        },
+        {
+          $set: {
+            status: ReferralRewardStatus.DISPUTED,
+            activeDispute: {
+              disputeId,
+              reason,
+              openedAt: now,
+              openedBy: context.actorId,
+            },
+          },
+          $inc: { version: 1 },
+          $push: {
+            transitions: {
+              from: ReferralRewardStatus.RESERVED,
+              to: ReferralRewardStatus.DISPUTED,
+              at: now,
+              actorId: context.actorId,
+              reason: 'career_dispute',
+              version: 0,
+            },
+          },
+        },
+        { returnDocument: 'after' },
+      )
+      .exec();
+    if (!held) {
+      return Boolean(
+        await this.rewardModel
+          .exists({
+            _id: rewardId,
+            tenantId,
+            status: ReferralRewardStatus.DISPUTED,
+            'activeDispute.disputeId': disputeId,
+          })
+          .exec(),
+      );
+    }
+    await this.audit.record({
+      action: AuditAction.CAREER_REFERRAL_DISPUTE_OPENED,
+      context,
+      target: { type: 'career_referral_reward', id: rewardId },
+      after: { tenantId, rewardId, disputeId, status: held.status },
+      reason: 'career_dispute',
+    });
+    return true;
+  }
+
+  /**
+   * End a hold placed by {@link holdForDispute}: refund the payer, or return
+   * the reward to `reserved` with its expiry extended by the time it was
+   * frozen. Idempotent; returns whether that outcome is in effect.
+   */
+  async concludeDispute(
+    tenantId: string,
+    rewardId: string,
+    disputeId: string,
+    refund: boolean,
+    context: AuditContext,
+  ): Promise<boolean> {
+    const filter = { _id: rewardId, tenantId, 'activeDispute.disputeId': disputeId };
+    const reward = await this.rewardModel.findOne(filter).exec();
+    if (!reward?.activeDispute) return false;
+    const to = refund
+      ? ReferralRewardStatus.REFUNDED
+      : ReferralRewardStatus.RESERVED;
+    if (reward.status !== ReferralRewardStatus.DISPUTED) {
+      return refund
+        ? reward.status === ReferralRewardStatus.REFUNDED
+        : Boolean(reward.activeDispute.resolvedAt);
+    }
+    const now = new Date();
+    const frozenMs = now.getTime() - reward.activeDispute.openedAt.getTime();
+    const updated = await this.rewardModel
+      .findOneAndUpdate(
+        { ...filter, status: ReferralRewardStatus.DISPUTED },
+        {
+          $set: {
+            status: to,
+            'activeDispute.resolvedAt': now,
+            'activeDispute.resolvedBy': context.actorId,
+            ...(refund
+              ? {
+                  refund: {
+                    refundedAt: now,
+                    reason: 'career_dispute',
+                    refundedBy: context.actorId,
+                  },
+                }
+              : { expiresAt: new Date(reward.expiresAt.getTime() + frozenMs) }),
+          },
+          $inc: { version: 1 },
+          $push: {
+            transitions: {
+              from: ReferralRewardStatus.DISPUTED,
+              to,
+              at: now,
+              actorId: context.actorId,
+              reason: 'career_dispute',
+              version: 0,
+            },
+          },
+        },
+        { returnDocument: 'after' },
+      )
+      .exec();
+    if (!updated) {
+      return this.concludeDispute(tenantId, rewardId, disputeId, refund, context);
+    }
+    await this.audit.record({
+      action: AuditAction.CAREER_REFERRAL_DISPUTE_RESOLVED,
+      context,
+      target: { type: 'career_referral_reward', id: rewardId },
+      before: { status: ReferralRewardStatus.DISPUTED },
+      after: { tenantId, rewardId, disputeId, status: updated.status },
+      reason: 'career_dispute',
+    });
+    if (refund) {
+      this.events.emit('career.referral_reward.refunded', {
+        rewardId,
+        tenantId,
+        employerId: updated.employerId,
+        referralId: updated.referralId,
+        status: updated.status,
+        version: updated.version,
+      });
+    }
+    return true;
   }
 
   // ── Refund ────────────────────────────────────────────────────────────────
