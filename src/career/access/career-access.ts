@@ -15,7 +15,7 @@
  * {@link sanitizeCareerRankingInputs} at those boundaries.
  */
 
-export const CAREER_PERMISSION_MATRIX_VERSION = 1;
+export const CAREER_PERMISSION_MATRIX_VERSION = 2;
 
 export const CAREER_ROLES = Object.freeze([
   'student',
@@ -39,6 +39,7 @@ export const CAREER_PERMISSIONS = Object.freeze([
   'application:create',
   'application:read',
   'application:withdraw',
+  'reference:request',
   'application:review',
   'application:decide',
   'job:create',
@@ -106,6 +107,7 @@ const candidateGrants: readonly CareerGrant[] = Object.freeze([
   grant('application:create', 'own'),
   grant('application:read', 'own'),
   grant('application:withdraw', 'own'),
+  grant('reference:request', 'own'),
   grant('job:read', 'public'),
   grant('interview:read', 'own'),
   grant('coaching:read', 'own'),

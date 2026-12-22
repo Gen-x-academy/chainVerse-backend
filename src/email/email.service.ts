@@ -1,4 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
 import { Transporter } from 'nodemailer';
@@ -41,6 +45,41 @@ export class EmailService {
         `SMTP not configured. Email to ${to} was NOT sent: ${subject}`,
       );
     }
+  }
+
+  isPrivateDeliveryAvailable(): boolean {
+    return this.transporter !== null;
+  }
+
+  /**
+   * Sends a private transactional message without putting the recipient,
+   * subject, or body in application logs. The stable message ID lets mail
+   * relays correlate a retry of the same delivery.
+   */
+  async sendPrivate(
+    to: string,
+    subject: string,
+    text: string,
+    deliveryKey: string,
+  ): Promise<void> {
+    if (!this.transporter) {
+      throw new ServiceUnavailableException({
+        message: 'Private email delivery is unavailable',
+        errorCode: 'PRIVATE_EMAIL_DELIVERY_UNAVAILABLE',
+      });
+    }
+    const from =
+      this.configService.get<string>('email.from') ??
+      'noreply@chainverse.academy';
+    const messageId = `${Buffer.from(deliveryKey).toString('base64url')}@career-reference.chainverse`;
+    await this.transporter.sendMail({
+      from,
+      to,
+      subject,
+      text,
+      messageId: `<${messageId}>`,
+      headers: { 'X-Career-Reference-Delivery-Key': deliveryKey },
+    });
   }
 
   async sendPasswordReset(

@@ -51,6 +51,14 @@ export interface AppConfig {
     /** Key ID used for new values; prior IDs remain readable during rotation. */
     activeKeyId: string;
   };
+  careerReference: {
+    /** Base64-encoded AES-256-GCM key used only for referee contact details. */
+    encryptionKey: string | undefined;
+    /** HMAC key for purpose-bound referee intent tokens and request fingerprints. */
+    intentSecret: string | undefined;
+    /** Frontend origin used for the fragment-based referee response URL. */
+    publicUrl: string;
+  };
   scholarshipFinance: {
     horizon: { testnet: string; public: string; timeoutMs: number };
     reconciliationIntervalMs: number;
@@ -229,6 +237,14 @@ export default (): AppConfig => ({
     keys: process.env.MENTORSHIP_FIELD_ENCRYPTION_KEYS || undefined,
     activeKeyId:
       process.env.MENTORSHIP_FIELD_ENCRYPTION_ACTIVE_KEY_ID ?? 'v1',
+  },
+  careerReference: {
+    encryptionKey: process.env.CAREER_REFERENCE_ENCRYPTION_KEY,
+    intentSecret: process.env.CAREER_REFERENCE_INTENT_SECRET,
+    publicUrl:
+      process.env.CAREER_REFERENCE_PUBLIC_URL ??
+      process.env.BASE_URL ??
+      'http://localhost:3000',
   },
   scholarshipFinance: {
     horizon: {

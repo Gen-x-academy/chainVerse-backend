@@ -150,6 +150,24 @@ export const envValidationSchema = Joi.object({
   MENTORSHIP_FIELD_ENCRYPTION_ACTIVE_KEY_ID: Joi.string()
     .pattern(/^[A-Za-z0-9._-]{1,32}$/)
     .default('v1'),
+  CAREER_REFERENCE_ENCRYPTION_KEY: Joi.string()
+    .empty('')
+    .base64()
+    .custom((value, helpers) => {
+      const key = Buffer.from(value, 'base64');
+      return key.length === 32 && key.toString('base64') === value
+        ? value
+        : helpers.error('any.invalid');
+    })
+    .when('NODE_ENV', { is: 'production', then: Joi.required() }),
+  CAREER_REFERENCE_INTENT_SECRET: Joi.string()
+    .empty('')
+    .min(32)
+    .when('NODE_ENV', { is: 'production', then: Joi.required() }),
+  CAREER_REFERENCE_PUBLIC_URL: Joi.string()
+    .uri()
+    .empty('')
+    .when('NODE_ENV', { is: 'production', then: Joi.required() }),
   // ─── Scholarship disbursements ──────────────────────────────────────────────
   // Secret key of the treasury account that signs scholarship payouts. Optional:
   // when unset the executor refuses to run, so payouts fail closed.

@@ -57,6 +57,11 @@ describe('career access matrix (CAREER-002)', () => {
 
   it('grants least-privilege capabilities per role', () => {
     expect(hasCareerPermission('student', 'application:create')).toBe(true);
+    expect(hasCareerPermission('student', 'reference:request')).toBe(true);
+    expect(hasCareerPermission('alumni', 'reference:request')).toBe(true);
+    expect(hasCareerPermission('recruiter', 'reference:request')).toBe(false);
+    expect(hasCareerPermission('administrator', 'reference:request')).toBe(false);
+    expect(hasCareerPermission('moderator', 'reference:request')).toBe(false);
     expect(hasCareerPermission('student', 'application:decide')).toBe(false);
     expect(hasCareerPermission('career-coach', 'coaching:write')).toBe(true);
     expect(hasCareerPermission('career-coach', 'candidate:rank')).toBe(false);
