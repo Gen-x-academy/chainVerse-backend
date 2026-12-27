@@ -164,6 +164,7 @@ import { CareerEmployerModule } from './career-employer/career-employer.module';
 import { CareerVerificationModule } from './career-verification/career-verification.module';
 import { CareerWorkspaceModule } from './career-workspace/career-workspace.module';
 import { CareerReferralModule } from './career-referral/career-referral.module';
+import { CareerReferralProgramModule } from './career-referral-program/career-referral-program.module';
 import { CareerAttestationModule } from './career-attestation/career-attestation.module';
 
 @Module({
@@ -345,6 +346,7 @@ import { CareerAttestationModule } from './career-attestation/career-attestation
     CareerVerificationModule,
     CareerWorkspaceModule,
     CareerReferralModule,
+    CareerReferralProgramModule,
     CareerAttestationModule,
   ],
   controllers: [AppController],
