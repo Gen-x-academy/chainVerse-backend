@@ -45,6 +45,8 @@ export enum AuditAction {
   CAREER_REFERENCE_CANCELLED = 'career_reference.cancelled',
   CAREER_REFERENCE_RESPONDED = 'career_reference.responded',
   CAREER_REFERENCE_EXPIRED = 'career_reference.expired',
+  CAREER_DISPUTE_CHANGED = 'career_dispute.changed',
+  CAREER_DISPUTE_READ = 'career_dispute.read',
   EMPLOYER_REFERRAL_PROGRAM_CHANGED = 'employer_referral_program.changed',
   EMPLOYER_REFERRAL_STATUS_CHANGED = 'employer_referral.status_changed',
   EMPLOYER_REFERRAL_DISCLOSURE_CHANGED = 'employer_referral.disclosure_changed',
